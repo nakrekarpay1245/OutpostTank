@@ -31,18 +31,24 @@ export function createZones(scene) {
       for (const zone of zones) {
         if (zone.wipeTimer > 0) {
           zone.wipeTimer -= dt;
-          if (zone.wipeTimer <= 0) { zone.wipeTimer = 0; zone.members.forEach(e => e.spawn()); }
+          if (zone.wipeTimer <= 0) {
+            if (zone.members.every(e => clearOf(p, e.home))) { zone.wipeTimer = 0; zone.members.forEach(e => e.emerge()); }
+            else zone.wipeTimer = 0.5; // never rebuild a camp on top of the player
+          }
           continue;
         }
         const inLeash = p.alive && Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) <= zone.r + ZONES.leashPad;
         for (const e of zone.members) {
           if (!e.alive) {
             e.respawnTimer -= dt;
-            if (e.respawnTimer <= 0) e.spawn();
+            if (e.respawnTimer <= 0 && clearOf(p, e.home)) e.emerge();
             continue;
           }
           const aggro = inLeash && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) <= ZONES.aggroRange;
-          if (aggro) e.state = 'chase';
+          // shot from beyond the leash: fight back from the edge of it instead of standing still
+          const provoked = p.alive && !inLeash && e.sinceHit < ZONES.provokeTime;
+          const was = e.state;
+          if (aggro || provoked) { e.state = 'chase'; if (was !== 'chase' && was !== 'return') game.onAlert(e); }
           else if (e.state === 'chase' || (!inLeash && e.hp < e.maxHp && e.sinceHit > ZONES.healDelay)) { e.state = 'return'; e.burstLeft = 0; } // go home, heal on arrival
           e.update(dt, game);
         }
@@ -70,6 +76,8 @@ export function createZones(scene) {
     },
   };
 }
+
+const clearOf = (p, home) => !p.alive || Math.hypot(p.pos.x - home.x, p.pos.z - home.z) > ZONES.spawnClear;
 
 // separate two circles; `share` = fraction of the correction applied to b
 function push(a, b, min, share) {

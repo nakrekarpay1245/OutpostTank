@@ -1,6 +1,8 @@
 // Vehicle instrument cluster, incoming-damage direction, hangar pointer and the touch controls' markup.
 import { UPGRADES, TANK } from './config.js';
 
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
 const STATE = { idle: 'Rölanti', drive: 'İleri', reverse: 'Geri', pivot: 'Dönüş', brake: 'Fren', boost: 'Turbo', dead: 'İmha' };
 
 export function tankHudMarkup(touch, icon) {
@@ -128,7 +130,9 @@ export function createTankHud(root, state) {
       put(el.home, 'hidden', !show, (n, v) => { n.hidden = v; });
       if (show) {
         const a = bearing(home.x, home.z), R = Math.min(screen.w, screen.h) * 0.27;
-        style(el.home, 'transform', `translate(${Math.round(screen.x + Math.sin(a) * R)}px, ${Math.round(screen.y - Math.cos(a) * R)}px)`);
+        // kept on screen even when combat framing has pushed the tank toward an edge
+        const x = clamp(screen.x + Math.sin(a) * R, 52, screen.w - 52), y = clamp(screen.y - Math.cos(a) * R, 24, screen.h - 44);
+        style(el.home, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
         style(el.homeArrow, 'transform', `rotate(${a.toFixed(2)}rad)`);
         text(el.homeText, `Hangar ${Math.round(dist)} m`);
       }

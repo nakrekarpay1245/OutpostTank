@@ -49,3 +49,6 @@ export function buy(state, id) {
   state.persist();
   return true;
 }
+
+/** true when at least one upgrade can be bought with the banked gold */
+export const affordable = state => UPGRADES.some(u => { const c = costOf(u.id, state.levels[u.id]); return c != null && state.balance >= c; });

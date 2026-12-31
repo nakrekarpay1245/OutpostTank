@@ -166,7 +166,7 @@ class Billboards {
 
 const C = {
   dust: [0.93, 0.83, 0.64], smoke: [0.42, 0.39, 0.35], white: [0.85, 0.83, 0.8], fire: [1, 0.55, 0.15], hot: [1, 0.9, 0.55],
-  scorch: [0.1, 0.08, 0.06], dirt: [0.45, 0.34, 0.22], red: [0.95, 0.2, 0.12], shock: [1, 0.86, 0.6],
+  scorch: [0.1, 0.08, 0.06], dirt: [0.45, 0.34, 0.22], red: [0.95, 0.2, 0.12], shock: [1, 0.86, 0.6], heal: [0.55, 0.95, 0.65],
 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -215,6 +215,9 @@ export function createFx(scene) {
     casingMesh.instanceMatrix.needsUpdate = true;
   }
 
+  const wrecks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, z: 0, next: 0 }));
+  let wreckNext = 0, moteTimer = 0;
+
   const fx = {
     shake: 0, density: 1,
     tracers,
@@ -232,6 +235,28 @@ export function createFx(scene) {
     },
     dust(x, z, size = 1, vx = 0, vz = 0) {
       soft.emit(rand(0.55, 0.95), x + rand(-0.2, 0.2), 0.25, z + rand(-0.2, 0.2), vx + rand(-0.4, 0.4), rand(0.3, 0.9), vz + rand(-0.4, 0.4), size * 0.7, size * rand(2, 2.9), C.dust, 0.72, 1.8);
+    },
+    /** muzzle glow that swells while a robot charges a big shot (called every frame) */
+    charge(x, y, z, k) {
+      glow.emit(0.05, x, y, z, 0, 0, 0, 0.5 + k * 2.1, 0.4 + k * 1.8, C.fire, 0.35 + k * 0.6);
+      glow.emit(0.05, x, y, z, 0, 0, 0, 0.2 + k * 0.8, 0.2 + k * 0.7, C.hot, 0.9);
+    },
+    /** a destroyed robot leaves a burn mark and smoulders for a moment */
+    wreck(x, z, size = 1) {
+      scorch.spawn(14, x, 0.08, z, 2.4 * size, 2.4 * size, Math.random() * 6, C.scorch, 0.65);
+      const w = wrecks[wreckNext]; wreckNext = (wreckNext + 1) % wrecks.length;
+      w.t = FX.wreckSmoke; w.x = x; w.z = z; w.next = 0.25;
+    },
+    /** green motes rising off the hull while the hangar repairs it */
+    repair(x, z) {
+      glow.emit(rand(0.5, 0.8), x + rand(-1.3, 1.3), rand(0.8, 1.8), z + rand(-1.8, 1.8), 0, rand(1.2, 2.2), 0, 0.45, 0.1, C.heal, 0.9);
+    },
+    /** faint wisps blowing across the ground near the view */
+    ambient(dt, x, z) {
+      moteTimer -= dt;
+      if (moteTimer > 0) return;
+      moteTimer = FX.motes / fx.density;
+      soft.emit(rand(2.2, 3.4), x + rand(-26, 18), rand(0.2, 0.7), z + rand(-20, 16), rand(2, 3.6), rand(0, 0.12), rand(0.3, 1), 0.5, rand(1.8, 3.2), C.dust, 0.26, 0.05);
     },
     smoke(x, y, z, size = 0.6, color = C.white, life = 0.6, a = 0.55) {
       soft.emit(life, x, y, z, rand(-0.3, 0.3), rand(0.2, 0.7), rand(-0.3, 0.3), size * 0.5, size * 1.8, color, a, 1.5);
@@ -275,6 +300,11 @@ export function createFx(scene) {
       scorch.update(dt, k => Math.min(1, (1 - k) * 2.5));
       rings.update(dt, k => 1 - k);
       warns.update(dt, (k, q) => 0.55 + 0.45 * Math.abs(Math.sin(q.t * (8 + k * 14))));
+      for (const w of wrecks) {
+        if (w.t <= 0) continue;
+        w.t -= dt; w.next -= dt;
+        if (w.next <= 0) { w.next = 0.16 / fx.density; fx.smoke(w.x + rand(-0.4, 0.4), 0.7, w.z + rand(-0.4, 0.4), 0.7, C.smoke, 1.1, 0.5 * Math.min(1, w.t)); }
+      }
       soft.update(dt); glow.update(dt); flashes.update(dt);
       fx.shake *= Math.exp(-6 * dt);
       if (debrisLive) {

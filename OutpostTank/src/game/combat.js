@@ -104,6 +104,12 @@ export function createCombat(scene, game) {
       if (d > range || d >= bd || !game.world.lineOfSight(tank.pos.x, tank.pos.z, u.pos.x, u.pos.z)) continue;
       best = u; bd = d;
     }
+    // stay on the current robot unless another is clearly closer, so the turret does not flick between two
+    const prev = combat.target;
+    if (best && prev && prev !== best && prev.pos && prev.alive) {
+      const d = Math.hypot(prev.pos.x - tank.pos.x, prev.pos.z - tank.pos.z);
+      if (d <= range && d < bd + PLAYER.targetStick && game.world.lineOfSight(tank.pos.x, tank.pos.z, prev.pos.x, prev.pos.z)) best = prev;
+    }
     if (best) return best;
     bd = Math.min(range, ECONOMY.destructibleAimRange); // no robot in the ring: break nearby crates and barrels
     for (const d of game.world.destructibles) {

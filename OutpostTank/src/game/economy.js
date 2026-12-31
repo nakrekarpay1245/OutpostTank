@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildAsset } from '../registry.js';
 import { ECONOMY, PLAYER } from './config.js';
+import { affordable } from './upgrades.js';
 
 export const inHangar = (x, z) => Math.abs(x) < 2.3 && z > 7 && z < 12.2;
 
@@ -27,7 +28,7 @@ export function createEconomy(scene, game) {
   const mesh = coinMesh(ECONOMY.coinPool);
   scene.add(mesh);
   const dummy = new THREE.Object3D();
-  let fullWarn = 0;
+  let fullWarn = 0, streak = 0, streakT = 0, sparkT = 0;
 
   function spawn(x, z, value, life) {
     let c = coins.find(q => !q.on);
@@ -45,6 +46,7 @@ export function createEconomy(scene, game) {
     update(dt) {
       const { player, state, world } = game, stats = player.stats;
       fullWarn -= dt;
+      if ((streakT -= dt) <= 0) streak = 0;
       let n = 0;
       for (const c of coins) {
         if (!c.on) continue;
@@ -65,7 +67,8 @@ export function createEconomy(scene, game) {
           if (free > 0) {
             const take = Math.min(free, c.value);
             state.cargo += take; c.value -= take;
-            game.sfx('coin'); game.onCoin(take);
+            game.sfx('coin', 1, 1 + Math.min(streak, 8) * 0.045); game.onCoin(take);
+            streak++; streakT = 0.8;
             if (c.value <= 0) { c.on = false; continue; }
           } else if (fullWarn <= 0) { fullWarn = 4; game.toast('Yük dolu — hangara dön', 'danger'); }
         }
@@ -79,12 +82,17 @@ export function createEconomy(scene, game) {
       // parked in the hangar: bank and repair
       const parked = player.alive && inHangar(player.pos.x, player.pos.z) && Math.abs(player.speed) < 1;
       if (parked) {
-        if (state.cargo > 0) {
-          const amount = state.cargo;
-          state.balance += amount; state.cargo = 0; state.persist();
-          game.sfx('bank'); game.toast(`Kasaya yatırıldı: +${amount}`, 'success');
+        const deposit = state.cargo;
+        if (deposit > 0) {
+          state.balance += deposit; state.cargo = 0; state.persist();
+          const hint = affordable(state) ? ' · atölyede yükseltme hazır' : '';
+          game.sfx('bank'); game.toast(`Kasaya yatırıldı: +${deposit}${hint}`, 'success');
         }
-        if (player.hp < stats.maxHp) player.hp = Math.min(stats.maxHp, player.hp + PLAYER.repairPerSec * dt);
+        if (player.hp < stats.maxHp) {
+          player.hp = Math.min(stats.maxHp, player.hp + PLAYER.repairPerSec * dt);
+          if ((sparkT -= dt) <= 0) { sparkT = 0.09; game.fx.repair(player.pos.x, player.pos.z); }
+          if (player.hp >= stats.maxHp) { game.sfx('ready', 0.8); if (!deposit) game.toast('Zırh tamir edildi', 'success'); }
+        }
       }
       this.parked = parked;
     },

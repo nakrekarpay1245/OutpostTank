@@ -22,7 +22,7 @@ export function createBoss(scene, state) {
   const boss = {
     isBoss: true, name: 'Boss', root, pos: root.position, radius: BOSS.radius, home, zoneRadius: R,
     hp: 0, maxHp: 0, alive: true, state: 'idle', yaw: Math.PI, quiet: 0, dying: 0,
-    turretRel: 0, cannonTimer: 1, volleyTimer: 4, recoil: 0, patrolTimer: 0, goal: { x: home.x, z: home.z }, trackDist: 0, dustTimer: 0,
+    rise: 0, waiting: false, turretRel: 0, cannonTimer: 1, volleyTimer: 4, recoil: 0, patrolTimer: 0, goal: { x: home.x, z: home.z }, trackDist: 0, dustTimer: 0,
 
     spawn() {
       this.maxHp = bossMaxHp(state); this.hp = this.maxHp; this.alive = true; this.state = 'idle'; this.quiet = 0; this.dying = 0;
@@ -37,7 +37,10 @@ export function createBoss(scene, state) {
       this.hp -= dmg;
       // shooting it from outside the crater still wakes it, as long as you are within its chase limit
       const p = game.player.pos;
-      if (Math.hypot(p.x - home.x, p.z - home.z) <= R + BOSS.chasePad) this.state = 'aggro';
+      if (Math.hypot(p.x - home.x, p.z - home.z) <= R + BOSS.chasePad) {
+        if (this.state === 'idle' && this.hp > 0) { game.sfx('warning'); game.toast('Krater muhafızı uyandı!', 'danger'); }
+        this.state = 'aggro';
+      }
     },
     die(game) {
       this.alive = false; this.state = 'dying'; this.hp = 0; this.dying = 2.4; this.boom = 0;
@@ -64,15 +67,32 @@ export function createBoss(scene, state) {
         return;
       }
       if (this.state === 'dead') {
-        this.quiet -= dt;
-        if (this.quiet <= 0) this.spawn();
+        this.quiet = Math.max(0, this.quiet - dt);
+        this.waiting = this.quiet <= 0 && player.alive && Math.hypot(player.pos.x - home.x, player.pos.z - home.z) < R + BOSS.spawnClear;
+        if (this.quiet <= 0 && !this.waiting) {
+          this.spawn(); this.rise = BOSS.rise; model.position.y = -3.6;
+          game.sfx('warning'); game.toast('Krater muhafızı geri döndü', 'danger');
+        }
         return;
       }
 
+      if (this.rise > 0) {
+        this.rise = Math.max(0, this.rise - dt);
+        const k = this.rise / BOSS.rise;
+        model.position.y = -3.6 * k * k;
+        if (Math.random() < dt * 30 * fx.density) fx.dust(this.pos.x + (Math.random() - 0.5) * 5, this.pos.z + (Math.random() - 0.5) * 6, 1.8);
+        return;
+      }
+
+      const was = this.state;
       const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
       const fromHome = Math.hypot(player.pos.x - home.x, player.pos.z - home.z);
       if (player.alive && fromHome <= BOSS.aggroRadius) this.state = 'aggro';
       if (this.state === 'aggro' && (!player.alive || fromHome > R + BOSS.chasePad)) this.state = 'return';
+
+      // wake-up and retreat are announced once, on the change
+      if (this.state === 'aggro' && was === 'idle') { game.sfx('warning'); game.toast('Krater muhafızı uyandı!', 'danger'); fx.shake = Math.max(fx.shake, 0.5); }
+      if (this.state === 'return' && was === 'aggro' && player.alive) game.toast('Boss geri çekiliyor — merkezde zırhı yenilenir');
 
       let goalX = this.pos.x, goalZ = this.pos.z, speed = 0;
       if (this.state === 'aggro') {

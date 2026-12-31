@@ -52,8 +52,13 @@ export class Enemy {
     this.yaw = Math.random() * 6.28; this.hp = this.maxHp; this.alive = true; this.state = 'idle';
     this.wander = Math.random() * ZONES.wanderMax; this.cooldown = 1; this.burstLeft = 0; this.burstTimer = 0;
     this.trackDist = 0; this.dustTimer = 0; this.phase = Math.random() * 9; this.flinch = 0; this.respawnTimer = 0; this.sinceHit = 99;
+    this.windup = 0; this.rise = 0;
+    this.body.position.y = 0; this.body.scale.set(1, 1, 1);
     this.root.visible = true; this.root.rotation.y = this.yaw;
   }
+
+  /** respawn: dig out of the ground instead of popping into existence */
+  emerge() { this.spawn(); this.rise = ZONES.spawnRise; this.body.position.y = -1.6; }
 
   die() { this.alive = false; this.state = 'dead'; this.hp = 0; this.root.visible = false; }
 
@@ -76,6 +81,15 @@ export class Enemy {
     const { player, world, fx, combat } = game, d = this.def;
     const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
     let goalX = this.pos.x, goalZ = this.pos.z, speed = 0, face = null;
+
+    if (this.rise > 0) {
+      this.rise = Math.max(0, this.rise - dt);
+      const k = this.rise / ZONES.spawnRise;
+      this.body.position.y = -1.6 * k * k;
+      this.flinch = Math.max(0, this.flinch - dt * 7);
+      if (dist < 45 && Math.random() < dt * 22 * fx.density) fx.dust(this.pos.x + (Math.random() - 0.5) * 1.8, this.pos.z + (Math.random() - 0.5) * 1.8, 0.9);
+      return;
+    }
 
     if (this.state === 'chase') {
       face = Math.atan2(-dx, -dz);
@@ -121,7 +135,19 @@ export class Enemy {
       } else if (dist <= d.range && this.cooldown <= 0 && world.lineOfSight(this.pos.x, this.pos.z, player.pos.x, player.pos.z)) {
         this.cooldown = d.cooldown;
         if (d.weapon === 'burst') { this.burstLeft = d.burst; this.burstTimer = 0; }
-        else this.shoot(combat, Math.atan2(-dx, -dz), d.weapon);
+        else { this.windup = ZONES.windup[d.weapon]; game.sfxAt('charge', this.pos.x, this.pos.z); }
+      }
+    }
+    // the big shots charge up first: a swelling glow at the muzzle, then the round leaves
+    let charge = 0;
+    if (this.windup > 0) {
+      if (this.state !== 'chase' || !player.alive) this.windup = 0;
+      else {
+        this.windup -= dt;
+        charge = 1 - Math.max(0, this.windup) / ZONES.windup[d.weapon];
+        const aim = Math.atan2(-dx, -dz), y = d.weapon === 'rocket' ? 1.7 : 1.1;
+        fx.charge(this.pos.x - Math.sin(aim) * 1.4, y, this.pos.z - Math.cos(aim) * 1.4, charge);
+        if (this.windup <= 0 && world.lineOfSight(this.pos.x, this.pos.z, player.pos.x, player.pos.z)) this.shoot(combat, aim, d.weapon);
       }
     }
     if (this.burstLeft > 0) {
@@ -134,7 +160,7 @@ export class Enemy {
     this.flinch = Math.max(0, this.flinch - dt * 7);
     this.body.position.y = walking ? Math.abs(Math.sin(this.phase)) * 0.07 : Math.sin(game.state.time * 2 + this.index) * 0.012;
     this.body.rotation.z = walking && this.type === 'EN-D1' ? Math.sin(this.phase) * 0.06 : 0;
-    const f = 1 + this.flinch * 0.09; this.body.scale.set(f, 2 - f, f);
+    const f = 1 + this.flinch * 0.09 + charge * 0.07; this.body.scale.set(f, 2 - f, f);
     const chasing = this.state === 'chase';
     if (this.saw) this.saw.rotation.x += dt * (chasing ? 18 : 1);
     if (this.arm) this.arm.rotation.x = chasing ? (this.type === 'EN-D1' && dist < d.range + 1 ? 0.4 + Math.sin(game.state.time * 12) * 0.45 : 0.5) : Math.sin(game.state.time * 1.3 + this.index) * 0.08;

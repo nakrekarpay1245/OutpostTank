@@ -1,7 +1,7 @@
 // Composition root: renderer, lights, camera, loop, degrade ladder and game events.
 import * as THREE from 'three';
 import { createTrails } from './trails.js';
-import { LOOP, CAMERA, LIGHT, DEGRADE, PLAYER, ECONOMY, BOSS, AUDIO, ENEMIES } from './config.js';
+import { LOOP, CAMERA, LIGHT, DEGRADE, PLAYER, ECONOMY, BOSS, AUDIO, ENEMIES, FX } from './config.js';
 import { createState } from './state.js';
 import { createInput, isTouchDevice } from './input.js';
 import { createWorld } from './world.js';
@@ -14,7 +14,7 @@ import { createEconomy } from './economy.js';
 import { createHud } from './hud.js';
 import { createAudioCore, createSfx } from './sfx.js';
 import { createMusic } from './music.js';
-import { statsFor, buy, totalLevels } from './upgrades.js';
+import { statsFor, buy, totalLevels, affordable } from './upgrades.js';
 import { LAYOUT } from '../map/layout.js';
 
 export function startGame(container) {
@@ -57,7 +57,7 @@ export function startGame(container) {
   const audio = createAudioCore(state.settings);
   const sfx = createSfx(audio);
   const music = createMusic(audio);
-  let dead = 0;
+  let dead = 0, hitStop = 0, slow = 0, beat = 0;
 
   const game = {
     state, player, world, fx, trails, zones, boss, scene, camera, renderer,
@@ -111,10 +111,7 @@ export function startGame(container) {
   });
 
   // ---------- shop / pause ----------
-  const nearTerminal = () => {
-    const t = LAYOUT.placements.find(p => p.id === 'ENV-TERM-01');
-    return player.alive && Math.hypot(player.pos.x - t.x, player.pos.z - t.z) < ECONOMY.interactRange;
-  };
+  const nearTerminal = () => player.alive && Math.hypot(player.pos.x - terminal.x, player.pos.z - terminal.z) < ECONOMY.interactRange;
   function interact() {
     if (state.paused) return;
     if (state.shopOpen) { closeShop(); return; }
@@ -137,17 +134,21 @@ export function startGame(container) {
     const lost = state.cargo; state.cargo = 0; state.persist();
     fx.explosion(player.pos.x, 1.2, player.pos.z, 1.8); fx.deathPop(player.pos.x, player.pos.z, 1.3); sfx.play('bigExplosion');
     player.die(); controls.clear();
+    slow = FX.deathSlow;
     combat.clearEnemyFire();
     hud.showDeath(lost);
   };
   function respawn() {
     player.place(PLAYER.respawn); player.hp = player.stats.maxHp; player.alive = true; player.drop(); trails.lift('pl0'); trails.lift('pl1');
-    hud.hideDeath(); snapCamera();
+    slow = 0; hud.hideDeath(); snapCamera();
   }
-  game.onUnitHit = (u, dmg) => { hud.number(u.pos.x, u.isBoss ? 4 : 2.2, u.pos.z, String(Math.round(dmg)), u.isBoss ? '#f0b35a' : '#fff4df'); hud.tick(u); };
+  game.onUnitHit = (u, dmg) => { hud.damage(u, dmg); hud.tick(u); };
+  game.onAlert = e => { hud.alert(e); game.sfxAt('alert', e.pos.x, e.pos.z); };
   game.onUnitKilled = u => {
     if (u.isBoss) { u.die(game); return; }
     u.die(); zones.onKill(u);
+    hitStop = FX.hitStop; fx.shake = Math.max(fx.shake, 0.14);
+    fx.wreck(u.pos.x, u.pos.z, u.type === 'EN-D3' ? 1.4 : 1);
     fx.deathPop(u.pos.x, u.pos.z, u.type === 'EN-D3' ? 1.4 : 1); game.sfxAt('explosion', u.pos.x, u.pos.z);
     economy.drop(u.pos.x, u.pos.z, ENEMIES[u.type].reward);
   };
@@ -156,8 +157,22 @@ export function startGame(container) {
     state.balance += BOSS.bankedBonus; state.persist();
     hud.toast(`Boss yok edildi! Kasaya +${BOSS.bankedBonus}`, 'amber');
   };
-  game.onCoin = n => hud.number(player.pos.x, 3, player.pos.z, `+${n}`, '#f0b35a');
+  game.onCoin = n => hud.coin(player.pos.x, player.pos.z, n);
   world.onGate = gate => game.sfxAt('gate', gate.x, gate.z);
+
+  // ---------- terminal hint: a pulsing ground ring while an upgrade is affordable ----------
+  const terminal = LAYOUT.placements.find(p => p.id === 'ENV-TERM-01');
+  const hintRing = new THREE.Mesh(new THREE.RingGeometry(1.65, 1.95, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#ffc860', transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  hintRing.position.set(terminal.x, 0.13, terminal.z); hintRing.renderOrder = 14; hintRing.visible = false;
+  scene.add(hintRing);
+  function updateHint() {
+    hintRing.visible = affordable(state);
+    if (!hintRing.visible) return;
+    const k = (state.time * 0.9) % 1;
+    hintRing.scale.setScalar(0.85 + k * 0.5);
+    hintRing.material.opacity = 0.85 * (1 - k);
+  }
 
   // ---------- quality ----------
   const quality = { step: 0, log: [], ratio: baseRatio };
@@ -206,7 +221,21 @@ export function startGame(container) {
     hud?.resize(w, h);
     stale = true;
   }
-  let camYaw = 0, zoomOut = 0;
+  let camYaw = 0, zoomOut = 0, leanX = 0, leanZ = 0, bossFrame = 0, deathZoom = 1;
+
+  /** how far the view should lean toward the robots that are fighting the player */
+  function threatLean() {
+    let x = 0, z = 0, n = 0;
+    for (const e of zones.enemies) {
+      if (!e.alive || (e.state !== 'chase' && e !== combat.target)) continue;
+      const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z;
+      if (dx * dx + dz * dz > 900) continue;
+      x += dx; z += dz; n++;
+    }
+    const clampLen = (vx, vz, k, max) => { const len = Math.hypot(vx, vz) * k; const f = len > max ? max / len * k : k; return [vx * f, vz * f]; };
+    if (boss.alive && boss.state === 'aggro') return clampLen(boss.pos.x - player.pos.x, boss.pos.z - player.pos.z, CAMERA.bossLean, CAMERA.bossMax);
+    return n ? clampLen(x / n, z / n, CAMERA.threatLean, CAMERA.threatMax) : [0, 0];
+  }
   const wantYaw = () => state.settings.camera === 'follow' ? player.yaw : 0;
   function updateCamera(dt) {
     // the camera swings round behind the hull with a lag, so steering feels like driving
@@ -217,9 +246,18 @@ export function startGame(container) {
     focus.x += (player.pos.x + player.vx * CAMERA.lead + fx0 * ahead - focus.x) * k;
     focus.z += (player.pos.z + player.vz * CAMERA.lead + fz0 * ahead - focus.z) * k;
     zoomOut += (Math.min(1.5, Math.abs(player.speed) / player.stats.speed) * CAMERA.speedZoom - zoomOut) * (1 - Math.exp(-2 * dt));
-    const z = controls.zoom * distance * (1 + zoomOut), s = fx.shake;
-    camera.position.set(focus.x - fx0 * CAMERA.back * z + (Math.random() - 0.5) * s, CAMERA.height * z + (Math.random() - 0.5) * s, focus.z - fz0 * CAMERA.back * z + (Math.random() - 0.5) * s);
-    camera.lookAt(focus.x, 0.5, focus.z);
+    const ease = 1 - Math.exp(-CAMERA.threatEase * dt);
+    const [tx, tz] = player.alive ? threatLean() : [0, 0];
+    leanX += (tx - leanX) * ease; leanZ += (tz - leanZ) * ease;
+    bossFrame += ((player.alive && boss.alive && boss.state === 'aggro' ? CAMERA.bossZoom : 0) - bossFrame) * ease;
+    deathZoom += ((player.alive ? 1 : PLAYER.respawnZoom) - deathZoom) * (1 - Math.exp(-2.5 * dt));
+    const z = controls.zoom * distance * (1 + zoomOut + bossFrame) * deathZoom;
+    // shake is a fast smooth wobble, and holds still while a menu is open
+    const s = state.paused || state.shopOpen ? 0 : fx.shake * CAMERA.shake * 0.5, t = performance.now() / 1000;
+    const sx = (Math.sin(t * 71) + Math.sin(t * 43)) * s * 0.5, sy = (Math.sin(t * 59 + 2) + Math.sin(t * 37)) * s * 0.5;
+    const cx = focus.x + leanX + sx, cz = focus.z + leanZ + sy;
+    camera.position.set(cx - fx0 * CAMERA.back * z, CAMERA.height * z, cz - fz0 * CAMERA.back * z);
+    camera.lookAt(cx, 0.5, cz);
     scene.fog.near = LIGHT.fog[1] * Math.max(1, z); scene.fog.far = LIGHT.fog[2] * Math.max(1, z);
     // the small shadow box follows the player, snapped to texels so edges do not shimmer
     const texel = LIGHT.shadowBox / sun.shadow.mapSize.x;
@@ -228,7 +266,11 @@ export function startGame(container) {
     snapped.addScaledVector(lightRight, Math.round(u / texel) * texel - u).addScaledVector(lightUp, Math.round(v / texel) * texel - v);
     sun.target.position.copy(snapped); sun.position.copy(snapped).add(sunOffset);
   }
-  function snapCamera() { camYaw = wantYaw(); focus.set(player.pos.x, 0, player.pos.z); }
+  function snapCamera() {
+    camYaw = wantYaw(); focus.set(player.pos.x, 0, player.pos.z);
+    [leanX, leanZ] = player.alive ? threatLean() : [0, 0]; deathZoom = player.alive ? 1 : PLAYER.respawnZoom;
+    bossFrame = boss.alive && boss.state === 'aggro' ? CAMERA.bossZoom : 0;
+  }
 
   // ---------- simulation ----------
   function step(dt) {
@@ -241,18 +283,24 @@ export function startGame(container) {
     combat.update(dt);
     economy.update(dt);
     trails.update(state.time);
+    updateHint();
+    fx.ambient(dt, player.pos.x, player.pos.z);
+    // heartbeat while the armour is nearly gone
+    if (player.alive && player.hp < player.stats.maxHp * PLAYER.lowHpBeat && !economy.parked) {
+      if ((beat -= dt) <= 0) { beat = PLAYER.beatInterval; game.sfx('beat'); }
+    } else beat = 0;
   }
 
   function status() {
     if (boss.state === 'dead' && Math.hypot(player.pos.x - boss.home.x, player.pos.z - boss.home.z) < boss.zoneRadius + 14)
-      return `Krater sessiz — <b>${Math.ceil(boss.quiet)} s</b>`;
+      return boss.waiting ? 'Krater kıpırdanıyor — <b>geri çekil</b>' : `Krater sessiz — <b>${Math.ceil(boss.quiet)} s</b>`;
     const zone = zones.near(player.pos.x, player.pos.z);
     if (zone?.wipeTimer > 0) return `Bölge temizlendi — <b>${Math.ceil(zone.wipeTimer)} s</b>`;
-    if (economy.parked) return player.hp < player.stats.maxHp ? 'Hangarda — <b>onarılıyor</b>' : 'Hangarda — <b>kasa güvende</b>';
+    if (economy.parked) return player.hp < player.stats.maxHp ? 'Hangarda — <b>onarılıyor</b>' : affordable(state) ? 'Yükseltme hazır — <b>terminale git</b>' : 'Hangarda — <b>kasa güvende</b>';
     if (zone) return `${zone.name} — <b>${zone.members.filter(e => e.alive).length}/${zone.members.length}</b>`;
     return '';
   }
-  const view = { camera, player, camYaw: 0, screen: { x: 0, y: 0, w: 1, h: 1 }, home: PLAYER.respawn, target: null, prompt: '', status: '', boss: null };
+  const view = { camera, player, camYaw: 0, screen: { x: 0, y: 0, w: 1, h: 1 }, home: PLAYER.respawn, target: null, prompt: '', status: '', boss: null, units: game.units, respawn: 0 };
   const projected = new THREE.Vector3();
   function render(dt) {
     world.update(dt, state.time, player.pos, state.shopOpen);
@@ -262,6 +310,7 @@ export function startGame(container) {
     view.screen.w = root.clientWidth || window.innerWidth; view.screen.h = root.clientHeight || window.innerHeight;
     view.screen.x = (projected.x * 0.5 + 0.5) * view.screen.w; view.screen.y = (0.5 - projected.y * 0.5) * view.screen.h;
     view.camYaw = camYaw;
+    view.respawn = Math.max(0, Math.min(1, dead / PLAYER.deathDelay));
     view.target = combat.target;
     view.prompt = !state.shopOpen && !state.paused && nearTerminal() ? 'Mağaza' : '';
     view.status = status();
@@ -279,7 +328,11 @@ export function startGame(container) {
     const real = (now - last) / 1000; last = now;
     const dt = Math.max(0, Math.min(LOOP.maxDt, real));
     const active = !state.paused && !state.shopOpen;
-    if (active) { step(dt); fx.update(dt); }
+    if (active) {
+      const scale = hitStop > 0 ? FX.hitStopScale : slow > 0 ? FX.deathSlowScale : 1;
+      hitStop -= dt; slow -= dt;
+      step(dt * scale); fx.update(dt * scale);
+    }
     else if (state.shopOpen) state.time += dt;
     const drive = controls.drive;
     sfx.engine(Math.abs(player.speed) / player.stats.speed, active && player.alive, Math.min(1, Math.abs(player.throttle) + Math.abs(player.yawRate) * 0.35 + (drive.brake ? 0 : 0.0)), player.boosting);

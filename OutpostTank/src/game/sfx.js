@@ -75,7 +75,11 @@ export function createSfx(core) {
     rocket() { burst({ type: 'bandpass', from: 500, to: 3200, q: 2.2, peak: 0.4, attack: 0.07, decay: 0.5 }); burst({ from: 700, to: 200, peak: 0.2, decay: 0.35 }); },
     explosion() { burst({ from: 3800, to: 90, peak: 0.7, decay: 0.7 }); burst({ type: 'highpass', from: 1800, to: 600, peak: 0.2, decay: 0.22 }); tone({ from: 80, to: 26, peak: 0.85, decay: 0.75 }); },
     bigExplosion() { burst({ from: 2600, to: 50, peak: 0.9, decay: 1.9, rate: 0.7 }); tone({ from: 62, to: 20, peak: 1, decay: 1.7 }); burst({ from: 1200, to: 100, peak: 0.45, delay: 0.25, decay: 1.1 }); },
-    coin() { tone({ wave: 'triangle', from: 1320, peak: 0.2, decay: 0.12 }); tone({ wave: 'triangle', from: 1976, peak: 0.2, delay: 0.07, decay: 0.28 }); tone({ from: 3952, peak: 0.04, delay: 0.07, decay: 0.2 }); },
+    coin(k = 1) { tone({ wave: 'triangle', from: 1320 * k, peak: 0.2, decay: 0.12 }); tone({ wave: 'triangle', from: 1976 * k, peak: 0.2, delay: 0.07, decay: 0.28 }); tone({ from: 3952 * k, peak: 0.04, delay: 0.07, decay: 0.2 }); }, // pitch climbs with a pickup streak
+    charge() { tone({ wave: 'sawtooth', from: 110, to: 440, cutoff: 1200, peak: 0.14, attack: 0.3, decay: 0.2 }); },
+    alert() { tone({ wave: 'square', from: 720, to: 960, cutoff: 2400, peak: 0.1, decay: 0.07 }); tone({ wave: 'square', from: 1080, cutoff: 2400, peak: 0.1, delay: 0.08, decay: 0.09 }); },
+    beat() { tone({ from: 70, to: 45, peak: 0.55, decay: 0.12 }); tone({ from: 62, to: 40, peak: 0.4, delay: 0.17, decay: 0.14 }); },
+    ready() { [523, 784, 1047].forEach((f, i) => tone({ wave: 'sine', from: f, peak: 0.16, delay: i * 0.07, decay: 0.35 })); },
     bank() { [660, 880, 1320].forEach((f, i) => tone({ wave: 'triangle', from: f, peak: 0.2, delay: i * 0.085, decay: 0.3 })); },
     buy() { synth.bank(); burst({ type: 'bandpass', from: 4000, q: 3, peak: 0.15, decay: 0.09 }); },
     hit() { burst({ type: 'bandpass', from: 2300, to: 1500, q: 6, peak: 0.45, decay: 0.09 }); tone({ wave: 'square', from: 340, to: 180, cutoff: 1400, peak: 0.14, decay: 0.12 }); tone({ from: 1130, to: 1090, peak: 0.07, decay: 0.2 }); },
@@ -122,7 +126,7 @@ export function createSfx(core) {
       engine.src.playbackRate.setTargetAtTime(0.6 + k * 0.7, t, 0.15);
       for (const { o, f } of engine.oscs) o.frequency.setTargetAtTime(f * (1 + k * 0.85), t, 0.14);
     },
-    play(name, volume = 1) {
+    play(name, volume = 1, pitch = 1) {
       this.played[name] = (this.played[name] || 0) + 1;
       if (!core.ctx || core.ctx.state !== 'running' || volume < 0.02) return;
       const t = core.ctx.currentTime;
@@ -130,7 +134,7 @@ export function createSfx(core) {
       last.set(name, t);
       out = core.ctx.createGain(); out.gain.value = volume; out.connect(core.sfxBus);
       if (buffers.has(name)) { const s = core.ctx.createBufferSource(); s.buffer = buffers.get(name); s.connect(out); s.start(); }
-      else synth[name]?.();
+      else synth[name]?.(pitch);
     },
   };
 }

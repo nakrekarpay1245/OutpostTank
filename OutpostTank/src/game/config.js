@@ -10,6 +10,9 @@ export const PLAYER = {
   fireInterval: 0.7, damage: 20, range: 18,
   projectileSpeed: 42, turretRate: 7, turretSharp: 12, aimTolerance: 0.12,
   recoilKick: 0.55, recoilNudge: 0.9,
+  targetStick: 2.5,              // m: another target must be this much closer before the turret switches
+  lowHpBeat: 0.25, beatInterval: 1.05,  // warning heartbeat below this share of armour
+  respawnZoom: 0.78,             // camera closes in on the wreck
   repairPerSec: 12, spawn: { x: 0, z: 19, yaw: Math.PI }, respawn: { x: 0, z: 10.1, yaw: Math.PI },
   deathDelay: 2.2,
 };
@@ -29,7 +32,10 @@ export const TANK = {
 };
 
 export const CAMERA = { fov: 38, height: 27, back: 19, zoomMin: 0.65, zoomMax: 1.55, portraitMax: 1.8, portraitPow: 0.75, lead: 0.3, follow: 6,
-  yawFollow: 2.4, ahead: 2.2, speedZoom: 0.09 };
+  yawFollow: 2.4, ahead: 2.2, speedZoom: 0.09,
+  // combat framing: the view leans toward whoever is fighting you so they stay on screen
+  threatLean: 0.4, threatMax: 4.5, bossLean: 0.55, bossMax: 8, bossZoom: 0.14, threatEase: 2.2,
+  shake: 1.0 };
 
 export const ENEMIES = {
   'EN-D1': { hp: 45, speed: 5.4, radius: 0.9, reward: 1, weapon: 'saw', damage: 5, range: 2.8, keep: 2.3, cooldown: 1.0, gauge: 1.1 },
@@ -43,6 +49,10 @@ export const ZONES = {
   respawnOne: 30, respawnWipe: 150,
   wanderMin: 6, wanderMax: 10,
   healDelay: 4,               // s without being hit before a damaged, never-aggroed robot goes home to heal
+  provokeTime: 4,             // s a robot keeps fighting back after being shot from outside its leash
+  spawnRise: 0.9,             // s a respawning robot needs to dig out before it can move or shoot
+  spawnClear: 9,              // m: robots wait to respawn while you stand this close to their spot
+  windup: { heavy: 0.55, rocket: 0.45 }, // s of visible charge before the big shots
   returnGhostAfter: 14, // s: a robot still not home by then walks straight through obstacles
   campRadius: 9, turtleRadius: 5,
   interior: [
@@ -57,6 +67,7 @@ export const BOSS = {
   aggroRadius: 20, chasePad: 15, patrolRadius: 4, speed: 2.6, keep: 11, turnRate: 1.4, turretRate: 1.8, radius: 2.7,
   range: 24, cannonDamage: 9, lead: 0.95, cannonInterval: 2.4, cannonSpeed: 22, cannonSplash: 2.2,
   volleyInterval: 9, volleyCount: 5, volleyDelay: 1.25, volleySpread: 5.5, volleyDamage: 16, volleyRadius: 2.4,
+  spawnClear: 8, rise: 1.8,     // waits until you are this far outside the crater rim, then digs out
   dropGold: 150, dropPieces: 15, bankedBonus: 25, quietTime: 300, coinLife: 300,
 };
 
@@ -88,7 +99,12 @@ export const UPGRADES = [
 export const FX = {
   trailQuads: 3200, trackLife: 26, trackStep: 0.3,
   particleCap: 520, dustSpeedFrac: 0.4,
-  damageNumbers: 40,
+  damageNumbers: 40, numberMerge: 0.35,  // s: hits on one robot inside this window add up
+  healthBars: 10,             // damaged robots that can show a bar at once
+  hitStop: 0.055, hitStopScale: 0.15,     // micro freeze on a kill
+  deathSlow: 0.7, deathSlowScale: 0.4,    // slow motion as your own tank goes up
+  wreckSmoke: 2.6,            // s a destroyed robot keeps smouldering
+  motes: 0.22,                // s between drifting dust wisps (world liveliness)
 };
 
 export const LIGHT = { shadowBox: 55, shadowMap: 2048, sunOffset: [-22, 34, -12], sunIntensity: 2.3, hemiIntensity: 1.05, fog: ['#C4B49C', 55, 150] };

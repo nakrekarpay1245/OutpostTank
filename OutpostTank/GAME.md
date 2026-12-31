@@ -29,7 +29,7 @@ The two schemes are separate: touch devices get only the on-screen controls, poi
 | Zoom | mouse wheel | — |
 | Pause / settings | Esc, P or gear | gear |
 
-Aim and fire stay automatic. A = turn left and D = turn right, also while reversing (the tracks decide, not the direction of travel).
+Aim and fire stay automatic. The turret stays on its current robot unless another is at least 2.5 m closer. A = turn left and D = turn right, also while reversing (the tracks decide, not the direction of travel).
 Touch UI is chosen by `(hover: none) and (pointer: coarse)`; `?touch` forces it for testing on a desktop.
 
 ## The tank
@@ -43,7 +43,8 @@ with each track's own surface speed.
 **Turbo**: 2.2 s of +45 % speed, 8 s to refill. **Ramming** (above 3.6 m/s): flattens crates, hurts and shoves robots
 (not the boss); above 5.5 m/s it flattens perimeter fence, which stays down until reload. Barrels stay solid.
 
-**Damage**: smoke below 50 % armour, flames below 25 %; death throws the turret off the wreck.
+**Damage**: smoke below 50 % armour, flames below 25 % plus a heartbeat; death throws the turret off the wreck in brief slow motion,
+the camera closes in, a bar counts down the respawn and the screen fades in at the hangar.
 
 **Upgrades on the model** (`tankkit.js`): cumulative, one set of parts per level.
 
@@ -75,6 +76,13 @@ fading out in the shader after 26 s. D1, D4 and the boss leave ribbons; D2 and D
 - **Death**: cargo is lost; you respawn in the hangar at full HP. Balance, upgrades and boss kill count persist in `localStorage` (`outpostTank.v2`).
 - Crates give 1 gold. Red barrels explode (area damage, hurts you too) and give 2. Both come back after 90 s when you are away. Trees, rocks and walls are indestructible; only the boss knocks down fence.
 
+## Feedback
+
+- **Camera**: the view leans toward the robots fighting you (up to 4.5 m, boss 8 m, with a slight pull-back), so attackers are not hidden under the HUD. Shake is a smooth wobble and stops while a menu is open.
+- **Hits**: numbers on the same robot add up; every damaged robot shows a health bar; a kill gives a very short freeze, a scorch mark and a smouldering wreck.
+- **Gold**: pickup pitch climbs with a streak, `+N` adds up, the hangar counter rolls to its new value.
+- **Hangar / terminal**: green motes and a chime while repairing; when an upgrade is affordable the terminal gets a pulsing ground ring and the hangar says so.
+
 ## Zones
 
 | Zone | Robots | Radius |
@@ -89,8 +97,10 @@ fading out in the shader after 26 s. D1, D4 and the boss leave ribbons; D2 and D
 | Krater | boss | 16 |
 
 - Idle robots pick a random point in their zone every 6–10 s.
-- **Aggro/chase** while you are within 18 m of that robot **and** within zone radius + 10 m of the zone centre. Otherwise it walks home and heals fully on arrival. A robot damaged from outside the leash (possible, since your ring can reach past it) does not fight back; it goes home and heals once you stop hitting it for 4 s.
+- **Aggro/chase** while you are within 18 m of that robot **and** within zone radius + 10 m of the zone centre. Otherwise it walks home and heals fully on arrival. A robot shot from outside the leash (your ring can reach past it) is **provoked**: it fights back from the edge of its leash for 4 s after the last hit, then walks home and heals. (It used to stand still, which made every camp and the turtle free to farm.)
 - **Respawn**: one kill → that robot returns after 30 s. Whole zone killed → empty for 150 s, then all return together.
+  A returning robot digs out of the ground (0.9 s, no attacking meanwhile) and waits while you are within 9 m of its spot; a wiped camp waits until every spot is clear.
+- **Telegraphs**: a "!" and chirp when a robot notices you; D3 and D4 charge a glow at the muzzle (0.55 / 0.45 s) before each shot (the first shot of a fight therefore lands that much later; cadence is unchanged).
 
 ## Robots
 
@@ -103,7 +113,7 @@ fading out in the shader after 26 s. D1, D4 and the boss leave ribbons; D2 and D
 
 ## Boss
 
-HP = 2200 × (1 + 0.08 × upgrade levels bought) × (1 + 0.15 × boss kills). Wakes when you come within 20 m of the crater centre (or shoot it from within 31 m), never goes further than 31 m out, returns and heals. Twin cannons lead your movement; a 5-rocket volley marks red circles (stand still, or keep going straight, and you get hit). Death: chain explosions, 150 gold on the ground (kept 5 min; cargo limit applies, so it takes trips), +25 straight to the balance, 5 minutes of quiet. The boss is alive again after a page reload.
+HP = 2200 × (1 + 0.08 × upgrade levels bought) × (1 + 0.15 × boss kills). Wakes when you come within 20 m of the crater centre (or shoot it from within 31 m), never goes further than 31 m out, returns and heals. Twin cannons lead your movement; a 5-rocket volley marks red circles (stand still, or keep going straight, and you get hit). Death: chain explosions, 150 gold on the ground (kept 5 min; cargo limit applies, so it takes trips), +25 straight to the balance, 5 minutes of quiet. Waking and retreating are announced. After the quiet time it digs out again, but not while you are within 8 m of the crater rim. The boss is alive again after a page reload.
 
 ## Upgrades
 
@@ -133,7 +143,7 @@ Gameplay numbers are in `src/game/config.js`:
 | `ENEMIES`, `ZONES` | robot stats; aggro, leash, respawn, interior zones |
 | `BOSS` | HP ladder, weapons, leash, drops |
 | `ECONOMY`, `COSTS`, `UPGRADES` | gold, magnet, destructibles, prices |
-| `FX`, `LIGHT`, `DEGRADE`, `AUDIO` | pool caps, shadows, quality ladder, mix |
+| `FX`, `LIGHT`, `DEGRADE`, `AUDIO` | pool caps, hit-stop, wreck smoke, shadows, quality ladder, mix |
 
 Cosmetic values (particle sizes, synth envelopes, colours) stay next to the code that draws or plays them.
 
