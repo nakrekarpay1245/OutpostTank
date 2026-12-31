@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Outpost Tank</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/game/ui.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#c4b49c}#game{position:fixed;inset:0}</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<div id="game"></div>
+<script type="module">
+import { startGame } from './src/game/main.js';
+startGame(document.getElementById('game'));
+</script>
+</body>
+</html>

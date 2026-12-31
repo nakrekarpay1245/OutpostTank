@@ -1,0 +1,94 @@
+// Coins (pooled, magnetised), cargo, banking and repair.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildAsset } from '../registry.js';
+import { ECONOMY, PLAYER } from './config.js';
+
+export const inHangar = (x, z) => Math.abs(x) < 2.3 && z > 7 && z < 12.2;
+
+function coinMesh(count) {
+  const model = buildAsset('PU-GOLD-01'); model.updateMatrixWorld(true);
+  const geos = []; let material = null;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+    geos.push(g); material ||= Array.isArray(o.material) ? o.material[0] : o.material;
+  });
+  const geo = mergeGeometries(geos); geo.center(); geo.computeBoundingSphere();
+  geo.scale(...Array(3).fill(0.42 / geo.boundingSphere.radius));
+  const mesh = new THREE.InstancedMesh(geo, material, count);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = true;
+  return mesh;
+}
+
+export function createEconomy(scene, game) {
+  const coins = Array.from({ length: ECONOMY.coinPool }, () => ({ on: false }));
+  const mesh = coinMesh(ECONOMY.coinPool);
+  scene.add(mesh);
+  const dummy = new THREE.Object3D();
+  let fullWarn = 0;
+
+  function spawn(x, z, value, life) {
+    let c = coins.find(q => !q.on);
+    if (!c) { coins[0].value += value; return; }
+    const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3;
+    Object.assign(c, { on: true, x, y: 1, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 4 + Math.random() * 3, value, ttl: life, age: 0, pull: 0 });
+  }
+
+  return {
+    coins,
+    /** split `total` gold over a few coins */
+    drop(x, z, total, pieces = Math.min(total, 5), life = ECONOMY.coinLife) {
+      for (let i = 0; i < pieces; i++) spawn(x, z, Math.floor(total / pieces) + (i < total % pieces ? 1 : 0), life);
+    },
+    update(dt) {
+      const { player, state, world } = game, stats = player.stats;
+      fullWarn -= dt;
+      let n = 0;
+      for (const c of coins) {
+        if (!c.on) continue;
+        c.age += dt; c.ttl -= dt;
+        if (c.ttl <= 0) { c.on = false; continue; }
+        const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), free = stats.cargo - state.cargo;
+        if (player.alive && c.age > 0.35 && d < stats.magnet && free > 0) {
+          c.pull = Math.min(34, c.pull + 60 * dt);
+          const step = Math.min(d, (c.pull + 3) * dt);
+          c.x += dx / (d || 1) * step; c.z += dz / (d || 1) * step; c.y += (1 - c.y) * Math.min(1, dt * 8);
+          c.vx = c.vz = c.vy = 0;
+        } else {
+          c.pull = 0;
+          c.vy -= 18 * dt; c.y += c.vy * dt; c.x += c.vx * dt; c.z += c.vz * dt;
+          if (c.y < 0.45) { c.y = 0.45; c.vy = Math.abs(c.vy) > 2 ? -c.vy * 0.4 : 0; c.vx *= 0.8; c.vz *= 0.8; world.resolve(tmp.set(c.x, 0, c.z), 0.3); c.x = tmp.x; c.z = tmp.z; }
+        }
+        if (player.alive && c.age > 0.35 && Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < ECONOMY.pickup) {
+          if (free > 0) {
+            const take = Math.min(free, c.value);
+            state.cargo += take; c.value -= take;
+            game.sfx('coin'); game.onCoin(take);
+            if (c.value <= 0) { c.on = false; continue; }
+          } else if (fullWarn <= 0) { fullWarn = 4; game.toast('Yük dolu — hangara dön', 'danger'); }
+        }
+        dummy.position.set(c.x, c.y + Math.sin(c.age * 4) * 0.08, c.z);
+        dummy.rotation.set(0, c.age * 4, 0);
+        dummy.scale.setScalar((c.value >= 10 ? 1.5 : 1) * (c.ttl < 8 && Math.sin(c.ttl * 14) < 0 ? 0.4 : 1));
+        dummy.updateMatrix(); mesh.setMatrixAt(n++, dummy.matrix);
+      }
+      mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+
+      // parked in the hangar: bank and repair
+      const parked = player.alive && inHangar(player.pos.x, player.pos.z) && Math.abs(player.speed) < 1;
+      if (parked) {
+        if (state.cargo > 0) {
+          const amount = state.cargo;
+          state.balance += amount; state.cargo = 0; state.persist();
+          game.sfx('bank'); game.toast(`Kasaya yatırıldı: +${amount}`, 'success');
+        }
+        if (player.hp < stats.maxHp) player.hp = Math.min(stats.maxHp, player.hp + PLAYER.repairPerSec * dt);
+      }
+      this.parked = parked;
+    },
+    parked: false,
+  };
+}
+const tmp = new THREE.Vector3();

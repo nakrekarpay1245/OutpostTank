@@ -50,4 +50,4 @@ prompts/                the exact prompts that produced each set (+ Gemini map p
 
 - `package.json` is `{ "type": "module" }` only — no dependencies required; `node_modules` was only for headless testing and is not part of the deliverable.
 - Known follow-ups for the game-code session: wall/fence/gate modules are stretched ≤ a few % to close runs (`buildWalls` scale tweak); `TIRE_1..4` individual naming inside the tire stack; character root names normalized to full ids by the registry.
-- Next stage (Group 5): game code prompt (waves, gold economy, hangar upgrades, boss fight, mobile touch + web controls) on top of this exact repo layout.
+- The game (Group 5) lives in `src/game/` + `game.html`; see `GAME.md`. No wave system: ambient zones plus a crater boss.

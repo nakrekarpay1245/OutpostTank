@@ -1,0 +1,83 @@
+// Every gameplay / tuning number lives here. 1 unit = 1 m.
+
+export const LOOP = { maxDt: 0.05, pixelRatioDesktop: 1.75, pixelRatioTouch: 1.4 };
+
+export const PLAYER = {
+  hp: 100, speed: 8.5, accel: 15, brake: 22, turnTau: 0.065, maxTurnRate: 12,
+  driveCone: 1.15,               // rad: hull must be roughly aligned before it pulls away
+  radius: 1.35, halfLen: 1.1, hitRadius: 1.6,    // two collision circles along the hull
+  spring: 256, damping: 21,      // suspension: settles in ~0.4 s
+  accelPitch: 1.2, turnRoll: 0.085, bumpGain: 1.0,
+  fireInterval: 0.7, damage: 20, range: 18,
+  projectileSpeed: 42, turretRate: 7, turretSharp: 12, aimTolerance: 0.12,
+  recoilKick: 0.55, recoilNudge: 0.5,
+  repairPerSec: 12, spawn: { x: 0, z: 19, yaw: Math.PI }, respawn: { x: 0, z: 10.1, yaw: Math.PI },
+  deathDelay: 2.2,
+};
+
+export const CAMERA = { fov: 38, height: 27, back: 19, zoomMin: 0.65, zoomMax: 1.55, portraitMax: 1.8, portraitPow: 0.75, lead: 0.28, follow: 6 };
+
+export const ENEMIES = {
+  'EN-D1': { hp: 45, speed: 5.4, radius: 0.9, reward: 1, weapon: 'saw', damage: 5, range: 2.8, keep: 2.3, cooldown: 1.0, gauge: 1.1 },
+  'EN-D2': { hp: 75, speed: 3.6, radius: 0.9, reward: 3, weapon: 'burst', damage: 3, range: 13, keep: 9, cooldown: 2.3, burst: 3, burstGap: 0.13, shotSpeed: 26, gauge: 1.0 },
+  'EN-D3': { hp: 220, speed: 1.7, radius: 1.1, reward: 8, weapon: 'heavy', damage: 15, range: 15, keep: 11, cooldown: 3.6, shotSpeed: 15, splash: 2.4, gauge: 1.3 },
+  'EN-D4': { hp: 120, speed: 3.0, radius: 1.0, reward: 20, weapon: 'rocket', damage: 12, range: 16, keep: 12, cooldown: 3.3, shotSpeed: 17, splash: 2.0, gauge: 1.5 },
+};
+
+export const ZONES = {
+  aggroRange: 18, leashPad: 10,
+  respawnOne: 30, respawnWipe: 150,
+  wanderMin: 6, wanderMax: 10,
+  healDelay: 4,               // s without being hit before a damaged, never-aggroed robot goes home to heal
+  returnGhostAfter: 14, // s: a robot still not home by then walks straight through obstacles
+  campRadius: 9, turtleRadius: 5,
+  interior: [
+    { name: 'Radar avlusu', x: 31, z: -13, r: 6, robots: ['EN-D1', 'EN-D2'] },
+    { name: 'Kuzeydoğu devriyesi', x: 20, z: -22, r: 6, robots: ['EN-D1', 'EN-D2'] },
+  ],
+  campNames: ['Batı kampı', 'Kuzeybatı kampı', 'Doğu kampı', 'Kuzeydoğu kampı'],
+};
+
+export const BOSS = {
+  hp: 2200, hpPerUpgrade: 0.08, hpPerKill: 0.15,
+  aggroRadius: 20, chasePad: 15, patrolRadius: 4, speed: 2.6, keep: 11, turnRate: 1.4, turretRate: 1.8, radius: 2.7,
+  range: 24, cannonDamage: 9, lead: 0.95, cannonInterval: 2.4, cannonSpeed: 22, cannonSplash: 2.2,
+  volleyInterval: 9, volleyCount: 5, volleyDelay: 1.25, volleySpread: 5.5, volleyDamage: 16, volleyRadius: 2.4,
+  dropGold: 150, dropPieces: 15, bankedBonus: 25, quietTime: 300, coinLife: 300,
+};
+
+export const ECONOMY = {
+  cargo: 20, magnet: 3.0, pickup: 1.2, coinLife: 120, coinPool: 90,
+  crateReward: 1, barrelReward: 2, barrelRadius: 4.2, barrelDamage: 70, barrelPlayerDamage: 18,
+  crateHp: 20, barrelHp: 20, destructibleRespawn: 90, destructibleAimRange: 10,
+  interactRange: 4.2,
+  gateOpenDist: 11, gateCloseDist: 13,
+  // extra breakables placed by the game (the map itself only has a few)
+  extraCrates: [[-44, 4], [-58, -14], [44, 3], [61, -13], [-41, -56], [57, -41], [-9, -40], [9, 37]],
+  extraBarrels: [[-59, -2], [59, -1], [41, -55], [-55, -41]],
+};
+
+// cost(level) = COSTS[level] * mult
+export const COSTS = [25, 60, 120, 220, 400];
+export const UPGRADES = [
+  { id: 'hull', name: 'Gövde', icon: 'shield', mult: 1.0, per: 25 },
+  { id: 'damage', name: 'Hasar', icon: 'bullet', mult: 1.2, per: 0.25 },
+  { id: 'rate', name: 'Atış hızı', icon: 'watch', mult: 1.2, per: 0.15 },
+  { id: 'barrels', name: 'Namlu', icon: 'twin', mult: 1.5, per: 0.08, twinAt: 3, twinShare: 0.65 },
+  { id: 'spread', name: 'Saçılım', icon: 'cone', mult: 1.4, per: 0.4, sideAt: 2, sideShare: [0, 0, 0.22, 0.28, 0.33, 0.33], angle: 0.16 },
+  { id: 'range', name: 'Menzil', icon: 'cross', mult: 1.0, per: 0.10 },
+  { id: 'speed', name: 'Sürat', icon: 'tracks', mult: 0.8, per: 0.08 },
+  { id: 'cargo', name: 'Kargo', icon: 'crate', mult: 0.8, per: 10 },
+  { id: 'magnet', name: 'Mıknatıs', icon: 'magnet', mult: 0.7, per: 1.5 },
+];
+
+export const FX = {
+  trackCap: 220, trackLife: 20, trackStep: 1.1,
+  particleCap: 420, dustSpeedFrac: 0.4,
+  damageNumbers: 40,
+};
+
+export const LIGHT = { shadowBox: 55, shadowMap: 2048, sunOffset: [-22, 34, -12], sunIntensity: 2.3, hemiIntensity: 1.05, fog: ['#C4B49C', 55, 150] };
+export const DEGRADE = { interval: 2, minFps: 30, shadowMapLow: 1024, pixelRatioLow: 1.4, warmup: 4 };
+
+export const AUDIO = { sfx: 0.8, music: 0.8, musicRatio: 0.25, bpm: 90 };
