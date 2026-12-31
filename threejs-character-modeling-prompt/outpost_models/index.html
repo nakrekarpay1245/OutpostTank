@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Outpost Tank – Model Viewer</title>
+    <style>html,body{margin:0;background:#cfcabd}</style>
+    <script type="importmap">
+      { "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      } }
+    </script>
+  </head>
+  <body>
+    <div id="outpost-root"></div>
+    <script>
+      // Browsers block ES modules on file://, so a pre-bundled copy is used there.
+      var s = document.createElement('script');
+      if (location.protocol === 'file:') s.src = 'standalone.bundle.js';
+      else { s.type = 'module'; s.src = 'src/main.js'; }
+      document.body.appendChild(s);
+    </script>
+  </body>
+</html>
