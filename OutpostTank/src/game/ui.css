@@ -23,15 +23,8 @@
 .ot-balance svg { color: var(--amber); width: 24px; height: 24px; }
 .ot-balance b { font-size: var(--t4); min-width: 3ch; }
 .ot-balance small { color: var(--muted); font-size: var(--t1); }
-.ot-vitals { position: absolute; left: max(var(--s2), env(safe-area-inset-left)); bottom: max(var(--s2), env(safe-area-inset-bottom)); width: 248px; padding: var(--s2); display: grid; gap: var(--s1); pointer-events: none; }
-.ot-row { display: grid; grid-template-columns: 24px 1fr 62px; align-items: center; gap: var(--s1); }
-.ot-row svg { width: 22px; height: 22px; color: var(--muted); }
-.ot-row span { text-align: right; font-size: var(--t2); font-weight: 600; }
 .ot-bar { height: 8px; border-radius: 4px; background: #15130f; overflow: hidden; }
 .ot-bar i { display: block; height: 100%; width: 100%; background: var(--success); transform-origin: left; }
-.ot-cargo .ot-bar i { background: var(--amber); }
-.ot-vitals.low .ot-hp .ot-bar i { background: var(--danger); }
-.ot-vitals.low .ot-hp svg { color: var(--danger); }
 .ot-gear { position: absolute; right: max(var(--s2), env(safe-area-inset-right)); top: max(var(--s2), env(safe-area-inset-top)); width: 48px; height: 48px; display: grid; place-items: center; }
 .ot button.ot-gear { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .ot-top { position: absolute; left: 50%; top: max(var(--s2), env(safe-area-inset-top)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--s1); width: min(440px, 100% - 32px); pointer-events: none; text-align: center; }
@@ -63,12 +56,6 @@
 .ot-marker .ot-bar { position: absolute; left: 0; right: 0; top: -10px; height: 5px; box-shadow: 0 0 0 1px #000a; }
 .ot-marker .ot-bar i { position: static; display: block; width: 100%; height: 100%; border: 0; filter: none; background: var(--danger); }
 .ot-num { position: absolute; left: 0; top: 0; font-weight: 700; font-size: var(--t3); text-shadow: 0 1px 2px #000, 0 0 2px #000; opacity: 0; white-space: nowrap; }
-
-/* joystick (touch only) */
-.ot-stickzone { position: absolute; left: 0; top: 80px; bottom: 0; width: 55%; }
-.ot-stick { position: absolute; left: max(32px, env(safe-area-inset-left)); bottom: 144px; width: 128px; height: 128px; border-radius: 50%; border: 1px solid rgba(236, 230, 220, 0.4); background: rgba(42, 38, 32, 0.35); pointer-events: none; display: grid; place-items: center; }
-.ot-stick.live { bottom: auto; background: rgba(42, 38, 32, 0.5); border-color: var(--amber); }
-.ot-knob { width: 56px; height: 56px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); }
 
 /* overlays */
 .ot-overlay { position: absolute; inset: 0; background: rgba(16, 13, 10, 0.82); display: flex; overflow: auto; padding: var(--s2); touch-action: pan-y; }
@@ -104,17 +91,141 @@
 .ot-dead { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); background: rgba(30, 10, 6, 0.55); pointer-events: none; text-align: center; padding: var(--s2); }
 .ot-dead h2 { font-size: var(--t4); color: #e88972; }
 
-@media (max-width: 760px) { .ot-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ot-sheet { padding: var(--s2); } }
+/* ---------- vehicle cluster ---------- */
+.ot-vehicle { position: absolute; left: max(var(--s2), env(safe-area-inset-left)); bottom: max(var(--s2), env(safe-area-inset-bottom)); width: 352px; padding: 10px 12px; display: grid; grid-template-columns: 104px 1fr; grid-template-areas: "head head" "schem gauges" "mods mods"; gap: 6px 12px; pointer-events: none; }
+.ot-vehicle::before { content: ""; position: absolute; left: 12px; right: 12px; top: -1px; height: 2px; background: repeating-linear-gradient(115deg, #c8783a 0 8px, transparent 8px 14px); }
+.ot-vehicle[data-hp=crit] { border-color: var(--danger); animation: ot-pulse 0.9s ease-in-out infinite; }
+@keyframes ot-pulse { 50% { box-shadow: 0 0 0 4px rgba(196, 82, 58, 0.35); } }
+.ot-vehicle header { grid-area: head; display: flex; justify-content: space-between; align-items: baseline; letter-spacing: 0.08em; }
+.ot-vehicle header strong { font-size: var(--t1); color: var(--muted); }
+.ot-state { font-style: normal; font-size: var(--t1); font-weight: 700; text-transform: uppercase; color: var(--text); }
+.ot-state.hot { color: var(--amber); }
+.ot-schem { grid-area: schem; position: relative; width: 104px; height: 104px; border-radius: 10px; background: radial-gradient(circle, #3b352b 0 45%, #1d1a15 100%); border: 1px solid var(--line); }
+.ot-schem svg { width: 100%; height: 100%; stroke-width: 1.5; }
+.ot-schem .trk-bg { fill: #15130f; stroke: #6d665a; }
+.ot-schem .trk { stroke: #6d665a; stroke-width: 11; stroke-dasharray: 3 4; stroke-linecap: butt; }
+.ot-schem .trk.moving { stroke: var(--amber); }
+.ot-schem .body { fill: var(--success); fill-opacity: 0.55; stroke: var(--success); }
+.ot-schem .nose { stroke: var(--text); stroke-width: 2; }
+.ot-schem .dome { fill: #2a2620; stroke: var(--text); }
+.ot-schem .gun { stroke: var(--text); stroke-width: 5; }
+[data-hp=low] .ot-schem .body { fill: var(--amber); stroke: var(--amber); }
+[data-hp=crit] .ot-schem .body { fill: var(--danger); stroke: var(--danger); }
+.ot-speed { position: absolute; right: 4px; bottom: 2px; text-align: right; line-height: 1; text-shadow: 0 1px 2px #000; }
+.ot-speed b { font-size: var(--t4); } .ot-speed small { display: block; font-size: 9px; color: var(--muted); }
+.ot-gauges { grid-area: gauges; display: grid; gap: 5px; align-content: center; min-width: 0; }
+.ot-armor { display: grid; grid-template-columns: 18px 1fr 34px; gap: 6px; align-items: center; }
+.ot-armor svg { width: 18px; height: 18px; color: var(--success); }
+.ot-armor span { text-align: right; font-weight: 800; font-size: var(--t3); }
+.ot-seg { position: relative; height: 16px; background: #15130f; border-radius: 3px; overflow: hidden; }
+.ot-seg i, .ot-seg u { position: absolute; inset: 0; background: var(--success); }
+.ot-seg u { background: #f3dfc0; }
+.ot-seg::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #15130f calc(10% - 2px) 10%); }
+[data-hp=low] .ot-seg i, [data-hp=low] .ot-armor svg { background-color: var(--amber); color: var(--amber); }
+[data-hp=crit] .ot-seg i { background: var(--danger); }
+[data-hp=low] .ot-armor svg, [data-hp=crit] .ot-armor svg { background: none; }
+[data-hp=crit] .ot-armor svg { color: var(--danger); }
+.ot-g { display: grid; grid-template-columns: 38px 1fr 34px; gap: 6px; align-items: center; }
+.ot-g label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.ot-g .ot-bar { height: 6px; }
+.ot-g span { text-align: right; font-size: var(--t1); font-weight: 700; }
+.ot-reload .ot-bar i { background: #f3dfc0; }
+.ot-turbo .ot-bar i { background: #e07a35; } .ot-turbo.empty .ot-bar i { background: #6d665a; }
+.ot-g.ot-cargo .ot-bar i { background: var(--amber); }
+.ot-cargo.full label, .ot-cargo.full span { color: var(--amber); }
+.ot-modules { grid-area: mods; display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; list-style: none; }
+.ot-modules li { display: flex; flex-direction: column; align-items: center; padding: 3px 0 2px; border: 1px solid var(--line); border-radius: 6px; color: #6d665a; }
+.ot-modules li svg { width: 17px; height: 17px; }
+.ot-modules li b { font-size: 10px; line-height: 1.1; }
+.ot-modules li.on { color: var(--text); background: rgba(240, 179, 90, 0.12); }
+.ot-modules li.max { color: var(--amber); border-color: var(--amber); }
+.ot-alarm { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); text-align: center; font-weight: 800; font-size: var(--t1); letter-spacing: 0.08em; padding: 5px; border-radius: 8px; background: var(--danger); color: #fff; }
+.ot-keys { position: absolute; left: 388px; bottom: var(--s2); display: flex; gap: var(--s2); padding: 6px 12px; font-size: var(--t1); color: var(--muted); white-space: nowrap; pointer-events: none; transition: opacity 0.8s; }
+.ot-keys.faded { opacity: 0; }
+.ot kbd { display: inline-block; font: 700 11px/1 system-ui, sans-serif; color: var(--text); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 3px 5px; margin-right: 3px; }
+@media (max-width: 1180px) { .ot-keys { display: none; } }
+
+/* damage direction + hangar pointer (anchored at the tank on screen) */
+.ot-dir { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.ot-dir i { position: absolute; left: -36px; top: -8px; width: 72px; height: 16px; opacity: 0; background: var(--danger); clip-path: polygon(0 100%, 12% 45%, 50% 0, 88% 45%, 100% 100%, 50% 55%); filter: drop-shadow(0 0 4px #000a); }
+.ot-home { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.ot-home-arrow { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; background: var(--amber); clip-path: polygon(50% 0, 92% 90%, 50% 68%, 8% 90%); }
+.ot-home span { position: absolute; top: 16px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: var(--t1); font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+
+/* ---------- touch driving controls (only created on touch devices) ---------- */
+.ot-stickzone { position: absolute; top: 40%; bottom: 0; width: 46%; }
+.ot-zone-l { left: 0; } .ot-zone-r { right: 0; }
+.ot-lever, .ot-steer { position: absolute; display: flex; align-items: center; justify-content: space-between; border: 1px solid rgba(236, 230, 220, 0.4); background: rgba(42, 38, 32, 0.45); border-radius: 36px; pointer-events: none; font-size: 10px; font-weight: 800; color: var(--muted); letter-spacing: 0.06em; }
+.ot-lever { left: max(24px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); width: 72px; height: 176px; flex-direction: column; padding: 10px 0; }
+.ot-steer { right: max(20px, env(safe-area-inset-right)); bottom: max(32px, env(safe-area-inset-bottom)); width: 176px; height: 72px; padding: 0 12px; font-size: 14px; }
+.ot-lever.live, .ot-steer.live { border-color: var(--amber); background: rgba(42, 38, 32, 0.65); }
+.ot-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: var(--panel-solid); border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 4px; }
+.live .ot-knob { border-color: var(--amber); }
+.ot-lever .ot-knob { flex-direction: column; }
+.ot-knob i { width: 26px; height: 3px; border-radius: 2px; background: var(--muted); }
+.ot-steer .ot-knob i { width: 3px; height: 22px; }
+.ot button.ot-btn { position: absolute; width: 64px; height: 64px; border-radius: 50%; background: var(--panel); border: 2px solid var(--line); font-size: 11px; font-weight: 800; letter-spacing: 0.04em; overflow: hidden; touch-action: none; right: max(20px, env(safe-area-inset-right)); }
+.ot button.ot-btn-boost { bottom: calc(max(32px, env(safe-area-inset-bottom)) + 88px); }
+.ot button.ot-btn-brake { bottom: calc(max(32px, env(safe-area-inset-bottom)) + 88px); right: calc(max(20px, env(safe-area-inset-right)) + 112px); }
+.ot button.ot-btn.live { border-color: var(--amber); background: #4a3b24; }
+.ot-btn b { position: absolute; inset: 0; background: rgba(224, 122, 53, 0.45); transform-origin: bottom; }
+.ot-btn.empty b { background: rgba(109, 102, 90, 0.45); }
+.ot-btn span { position: relative; }
+
+/* touch: the cluster becomes a compact card under the gold counter, away from both thumbs */
+.ot.touch .ot-vehicle { top: calc(max(var(--s2), env(safe-area-inset-top)) + 54px); bottom: auto; width: 208px; padding: 8px; grid-template-columns: 56px 1fr; grid-template-areas: "schem gauges"; gap: 8px; }
+.ot.touch .ot-vehicle header, .ot.touch .ot-modules, .ot.touch .ot-reload, .ot.touch .ot-turbo { display: none; }
+.ot.touch .ot-schem { width: 56px; height: 56px; }
+.ot.touch .ot-speed { display: none; }
+.ot.touch .ot-g { grid-template-columns: 22px 1fr 34px; }
+.ot.touch .ot-armor { grid-template-columns: 22px 1fr 34px; }
+.ot.touch .ot-alarm { bottom: auto; top: calc(100% + 6px); }
+.ot.touch .ot-prompt { right: auto; left: 50%; transform: translateX(-50%); bottom: max(216px, calc(env(safe-area-inset-bottom) + 216px)); white-space: nowrap; }
+.ot.touch .ot-top { top: calc(max(var(--s2), env(safe-area-inset-top)) + 142px); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .ot.touch .ot-top { top: max(8px, env(safe-area-inset-top)); width: min(320px, 100% - 480px); }
+  .ot.touch .ot-prompt { bottom: 16px; }
+  .ot.touch .ot-lever { height: 152px; }
+}
+
+/* ---------- workshop ---------- */
+.ot-sheet.ot-shop { width: min(1120px, 100%); }
+.ot-shop-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s2); align-items: stretch; }
+.ot-bay { position: relative; min-height: 320px; border: 1px solid var(--line); border-radius: var(--radius); background: radial-gradient(ellipse at 50% 60%, #6b604c, #262119 75%); overflow: hidden; }
+.ot canvas.ot-turntable { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.ot-caption { position: absolute; left: 12px; top: 10px; right: 12px; pointer-events: none; z-index: 1; }
+.ot-caption span { display: block; font-size: var(--t1); color: var(--muted); } .ot-caption b { font-size: var(--t3); color: var(--amber); }
+.ot-bay p { position: absolute; left: 12px; bottom: 8px; display: flex; align-items: center; gap: 6px; font-size: var(--t1); color: var(--muted); pointer-events: none; }
+.ot-bay p i { width: 10px; height: 10px; border-radius: 2px; background: #FFC247; }
+.ot-shop .ot-cards { align-content: start; }
+.ot-card { cursor: pointer; }
+.ot-card.sel { border-color: var(--amber); background: rgba(240, 179, 90, 0.1); }
+.ot-card small { display: block; font-size: 11px; color: #d8c9ab; }
+.ot-shop .ot-card { padding: 10px; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1000px) { .ot-shop .ot-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .ot-sheet { padding: var(--s2); }
+  .ot-shop-body { grid-template-columns: 1fr; }
+  .ot-bay { min-height: 210px; position: sticky; top: -16px; z-index: 2; }
+  .ot-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ot-shop .ot-card { grid-template-columns: 1fr; text-align: center; justify-items: center; gap: 6px; }
+  .ot-shop .ot-card > svg { width: 24px; height: 24px; }
+  .ot-shop .ot-card > .ot-pips, .ot-shop .ot-card > button { justify-self: stretch; }
+}
 @media (max-width: 340px) { .ot-cards { grid-template-columns: 1fr; } }
-@media (max-width: 600px), (max-height: 460px) {
-  .ot-vitals { width: 200px; padding: var(--s1) var(--s2); }
-  .ot-row { grid-template-columns: 20px 1fr 54px; }
-  .ot-row svg { width: 18px; height: 18px; } .ot-row span { font-size: var(--t1); }
+@media (max-width: 600px), (max-height: 520px) {
   .ot-balance b { font-size: var(--t3); } .ot-balance small { display: none; }
   .ot-prompt { font-size: var(--t2); padding: var(--s1) var(--s2); }
-  .ot-top { top: 72px; }
 }
-@media (max-height: 460px) {
-  .ot-top { top: max(var(--s1), env(safe-area-inset-top)); width: min(320px, 46%); }
-  .ot-stick { bottom: 96px; }
+/* short landscape: preview beside the list, each scrolls by itself */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ot-overlay[data-o=shop] { padding: 6px; overflow: hidden; }
+  .ot-sheet.ot-shop { padding: 8px 12px; height: 100%; display: flex; flex-direction: column; }
+  .ot-shop .ot-head { margin-bottom: 6px; } .ot-shop .ot-head p { display: none; }
+  .ot-shop-body { flex: 1; min-height: 0; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); }
+  .ot-bay { min-height: 0; position: relative; top: 0; }
+  .ot-shop .ot-cards { overflow-y: auto; touch-action: pan-y; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ot-overlay[data-o=menu] .ot-field { padding: 6px 0; }
 }

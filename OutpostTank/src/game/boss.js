@@ -147,7 +147,7 @@ export function createBoss(scene, state) {
       model.position.y = Math.sin(state.time * (this.state === 'aggro' ? 9 : 2.5)) * 0.015;
       root.rotation.y = this.yaw;
       this.trackDist += moved;
-      if (this.trackDist > FX.trackStep * 1.4) { this.trackDist = 0; fx.trackMark(this.pos.x, this.pos.z, this.yaw, 2.0); }
+      for (const s of [-1, 1]) game.trails.lane(`boss${s}`, this.pos.x + Math.cos(this.yaw) * 1.9 * s, this.pos.z - Math.sin(this.yaw) * 1.9 * s, Math.cos(this.yaw), -Math.sin(this.yaw), 1.0, 0.75);
       this.dustTimer -= dt;
       if (moved / dt > BOSS.speed * FX.dustSpeedFrac && this.dustTimer <= 0) {
         this.dustTimer = 0.14 / fx.density;

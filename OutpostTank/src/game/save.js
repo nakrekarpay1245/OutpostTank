@@ -7,7 +7,7 @@ export const defaults = () => ({
   balance: 0,
   levels: Object.fromEntries(UPGRADES.map(u => [u.id, 0])),
   bossKills: 0,
-  settings: { sfx: AUDIO.sfx, music: AUDIO.music, muteSfx: false, muteMusic: false, shadows: 'auto' },
+  settings: { sfx: AUDIO.sfx, music: AUDIO.music, muteSfx: false, muteMusic: false, shadows: 'auto', camera: 'follow', haptics: true },
 });
 
 export function load() {

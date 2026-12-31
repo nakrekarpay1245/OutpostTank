@@ -65,6 +65,10 @@ export function createSfx(core) {
   }
 
   const synth = {
+    turbo() { burst({ type: 'bandpass', from: 300, to: 2600, q: 1.8, peak: 0.45, attack: 0.18, decay: 0.7 }); tone({ wave: 'sawtooth', from: 60, to: 150, cutoff: 600, peak: 0.3, attack: 0.1, decay: 0.6 }); },
+    thud() { tone({ from: 85, to: 32, peak: 0.8, decay: 0.24 }); burst({ from: 700, to: 90, peak: 0.45, decay: 0.2 }); },
+    crunch() { burst({ type: 'bandpass', from: 1500, to: 350, q: 1.2, peak: 0.6, decay: 0.22 }); for (let i = 0; i < 4; i++) burst({ type: 'bandpass', from: 900 + i * 420, q: 6, peak: 0.25, delay: i * 0.035, decay: 0.05 }); },
+    clank() { burst({ type: 'bandpass', from: 1500 + Math.random() * 500, q: 9, peak: 0.3, decay: 0.035 }); tone({ from: 92, to: 60, peak: 0.16, decay: 0.05 }); },
     shot() { burst({ from: 5200, to: 300, peak: 0.55, decay: 0.16 }); tone({ from: 150, to: 42, peak: 0.75, decay: 0.22 }); burst({ from: 900, to: 120, peak: 0.22, attack: 0.04, decay: 0.55 }); },
     burst() { burst({ type: 'bandpass', from: 2600, to: 900, q: 1.4, peak: 0.3, decay: 0.07 }); tone({ wave: 'triangle', from: 260, to: 110, peak: 0.18, decay: 0.07 }); },
     shell() { burst({ from: 2400, to: 160, peak: 0.55, decay: 0.3 }); tone({ from: 95, to: 30, peak: 0.8, decay: 0.45 }); },
@@ -106,11 +110,15 @@ export function createSfx(core) {
       lp.connect(gain); gain.connect(core.sfxBus); src.start();
       engine = { gain, lp, oscs, src };
     },
-    engine(speedFrac, active) {
+    /** speedFrac = road speed, load = how hard the engine is working, boost = turbo */
+    engine(speedFrac, active, load = 0, boost = false) {
       if (!engine) return;
-      const t = core.ctx.currentTime, k = Math.max(0, Math.min(1, speedFrac));
-      engine.gain.gain.setTargetAtTime(active ? 0.13 + k * 0.17 : 0, t, 0.12);
-      engine.lp.frequency.setTargetAtTime(150 + k * 420, t, 0.15);
+      const t = core.ctx.currentTime, road = Math.max(0, Math.min(1.45, speedFrac));
+      // three gears: revs climb, drop at the change and climb again
+      const gear = Math.min(2, Math.floor(road * 3)), revs = road < 0.03 ? 0 : 0.35 + (road * 3 - gear) * 0.45 + gear * 0.1;
+      const k = Math.min(1.3, Math.max(revs, load * 0.55) + (boost ? 0.35 : 0));
+      engine.gain.gain.setTargetAtTime(active ? 0.11 + k * 0.13 + load * 0.07 : 0, t, 0.12);
+      engine.lp.frequency.setTargetAtTime(150 + k * 380 + load * 160, t, 0.12);
       engine.src.playbackRate.setTargetAtTime(0.6 + k * 0.7, t, 0.15);
       for (const { o, f } of engine.oscs) o.frequency.setTargetAtTime(f * (1 + k * 0.85), t, 0.14);
     },

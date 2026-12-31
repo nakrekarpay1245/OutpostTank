@@ -1,4 +1,4 @@
-// Pooled effects: track marks, scorch, tracers, rings, billboard particles, gear debris. Nothing allocates per frame.
+// Pooled effects: scorch, tracers, rings, billboard particles, gear debris. Nothing allocates per frame.
 import * as THREE from 'three';
 import { FX } from './config.js';
 
@@ -30,13 +30,6 @@ const textures = () => ({
       c.beginPath(); c.moveTo(Math.cos(a - 0.35) * s * 0.1, Math.sin(a - 0.35) * s * 0.1); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a + 0.35) * s * 0.1, Math.sin(a + 0.35) * s * 0.1); c.fill();
     }
     c.translate(-s / 2, -s / 2); radial(c, s, [[0, 1], [0.3, 0.7], [0.55, 0]]);
-  }),
-  track: canvasTex(128, (c, s) => { // two tread strips, one decal per step
-    for (const x0 of [0.02, 0.76]) {
-      c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(s * x0, 4, s * 0.22, s - 8);
-      c.fillStyle = 'rgba(255,255,255,.95)';
-      for (let y = 6; y < s - 10; y += 16) { c.beginPath(); c.moveTo(s * x0, y); c.lineTo(s * (x0 + 0.11), y + 5); c.lineTo(s * (x0 + 0.22), y); c.lineTo(s * (x0 + 0.22), y + 7); c.lineTo(s * (x0 + 0.11), y + 12); c.lineTo(s * x0, y + 7); c.fill(); }
-    }
   }),
   scorch: canvasTex(64, (c, s) => {
     radial(c, s, [[0, 0.9], [0.45, 0.6], [1, 0]]);
@@ -173,13 +166,12 @@ class Billboards {
 
 const C = {
   dust: [0.93, 0.83, 0.64], smoke: [0.42, 0.39, 0.35], white: [0.85, 0.83, 0.8], fire: [1, 0.55, 0.15], hot: [1, 0.9, 0.55],
-  track: [0.22, 0.16, 0.1], scorch: [0.1, 0.08, 0.06], dirt: [0.45, 0.34, 0.22], red: [0.95, 0.2, 0.12], shock: [1, 0.86, 0.6],
+  scorch: [0.1, 0.08, 0.06], dirt: [0.45, 0.34, 0.22], red: [0.95, 0.2, 0.12], shock: [1, 0.86, 0.6],
 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createFx(scene) {
   const T = textures();
-  const tracks = new QuadPool(scene, FX.trackCap, T.track, { order: 8 });
   const scorch = new QuadPool(scene, 40, T.scorch, { order: 9 });
   const rings = new QuadPool(scene, 16, T.ring, { additive: true, order: 12 });
   const warns = new QuadPool(scene, 12, T.warn, { order: 13 });
@@ -198,12 +190,45 @@ export function createFx(scene) {
   scene.add(debrisMesh);
   let debrisNext = 0, debrisLive = false;
 
+  const CASINGS = 24;
+  const casingMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.34, 7), new THREE.MeshStandardMaterial({ color: '#C79A46', roughness: 0.38, metalness: 0.7 }), CASINGS);
+  casingMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); casingMesh.frustumCulled = false;
+  const casings = Array.from({ length: CASINGS }, () => ({ t: 9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, spin: 0 }));
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < CASINGS; i++) casingMesh.setMatrixAt(i, hidden);
+  scene.add(casingMesh);
+  let casingNext = 0, casingsLive = false;
+  function updateCasings(dt) {
+    casingsLive = false;
+    for (let i = 0; i < CASINGS; i++) {
+      const d = casings[i];
+      if (d.t > 5) continue;
+      d.t += dt;
+      d.vy -= 20 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      if (d.y < 0.1) { d.y = 0.1; d.vy *= -0.3; d.vx *= 0.55; d.vz *= 0.55; d.spin *= 0.5; }
+      d.rx += d.spin * dt;
+      dummy.position.set(d.x, d.y, d.z); dummy.rotation.set(d.y > 0.12 ? d.rx : Math.PI / 2, 0, d.rx * 0.5);
+      dummy.scale.setScalar(d.t > 5 ? 0 : 1); dummy.updateMatrix();
+      casingMesh.setMatrixAt(i, dummy.matrix);
+      casingsLive = true;
+    }
+    casingMesh.instanceMatrix.needsUpdate = true;
+  }
+
   const fx = {
     shake: 0, density: 1,
     tracers,
     count: n => Math.max(1, Math.round(n * fx.density)),
-    trackMark(x, z, yaw, gauge) {
-      tracks.spawn(FX.trackLife, x + rand(-0.04, 0.04), 0.075, z + rand(-0.04, 0.04), gauge * 2.35, FX.trackStep * 1.08, yaw + rand(-0.03, 0.03), C.track, 0.5);
+    /** clods flicked up behind a fast track */
+    grit(x, z, vx, vz) {
+      for (let i = fx.count(2); i > 0; i--) soft.emit(rand(0.3, 0.55), x, 0.3, z, vx * rand(1, 4) + rand(-1, 1), rand(2.5, 5), vz * rand(1, 4) + rand(-1, 1), 0.22, 0.16, C.dirt, 1, 0.6, 16);
+    },
+    /** spent shell flipped out of the breech */
+    casing(x, y, z, yaw) {
+      const d = casings[casingNext]; casingNext = (casingNext + 1) % CASINGS;
+      const side = yaw - Math.PI / 2;
+      d.t = 0; d.x = x; d.y = y; d.z = z; d.vx = -Math.sin(side) * rand(2.2, 3.6); d.vz = -Math.cos(side) * rand(2.2, 3.6); d.vy = rand(3, 5); d.rx = rand(0, 6); d.spin = rand(-14, 14);
+      casingsLive = true;
     },
     dust(x, z, size = 1, vx = 0, vz = 0) {
       soft.emit(rand(0.55, 0.95), x + rand(-0.2, 0.2), 0.25, z + rand(-0.2, 0.2), vx + rand(-0.4, 0.4), rand(0.3, 0.9), vz + rand(-0.4, 0.4), size * 0.7, size * rand(2, 2.9), C.dust, 0.72, 1.8);
@@ -246,7 +271,7 @@ export function createFx(scene) {
       debrisLive = true;
     },
     update(dt) {
-      tracks.update(dt, (k, q) => Math.min(1, (q.life - q.t) / 8));
+      if (casingsLive) updateCasings(dt);
       scorch.update(dt, k => Math.min(1, (1 - k) * 2.5));
       rings.update(dt, k => 1 - k);
       warns.update(dt, (k, q) => 0.55 + 0.45 * Math.abs(Math.sin(q.t * (8 + k * 14))));
@@ -269,7 +294,7 @@ export function createFx(scene) {
         debrisMesh.instanceMatrix.needsUpdate = true;
       }
     },
-    stats: () => ({ tracks: tracks.items.filter(q => q.live).length, particles: soft.count + glow.count + flashes.count }),
+    stats: () => ({ particles: soft.count + glow.count + flashes.count }),
     colors: C,
   };
   return fx;

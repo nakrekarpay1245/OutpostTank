@@ -57,11 +57,11 @@ export function createCombat(scene, game) {
     game.fx.warning(tx, tz, radius, time);
   };
 
-  combat.damagePlayer = dmg => {
+  combat.damagePlayer = (dmg, sx, sz) => {
     const p = game.player;
     if (!p.alive) return;
     p.hp = Math.max(0, p.hp - dmg);
-    game.onPlayerHurt(dmg);
+    game.onPlayerHurt(dmg, sx, sz);
     if (p.hp <= 0) game.onPlayerDeath();
   };
 
@@ -86,7 +86,7 @@ export function createCombat(scene, game) {
       for (let i = 0; i < 8; i++) game.fx.fire(d.x + Math.random() * 2 - 1, 0.8 + Math.random(), d.z + Math.random() * 2 - 1, 2);
       game.economy.drop(d.x, d.z, ECONOMY.barrelReward);
       combat.splash(d.x, d.z, ECONOMY.barrelRadius, ECONOMY.barrelDamage, null);
-      if (Math.hypot(game.player.pos.x - d.x, game.player.pos.z - d.z) < ECONOMY.barrelRadius) combat.damagePlayer(ECONOMY.barrelPlayerDamage);
+      if (Math.hypot(game.player.pos.x - d.x, game.player.pos.z - d.z) < ECONOMY.barrelRadius) combat.damagePlayer(ECONOMY.barrelPlayerDamage, d.x, d.z);
     }
   };
 
@@ -122,11 +122,19 @@ export function createCombat(scene, game) {
     const px = tank.pos.x + Math.sin(tank.yaw) * 0.2, pz = tank.pos.z + Math.cos(tank.yaw) * 0.2;
     const barrels = s.twin ? [-0.35, 0.35] : [0];
     const make = (off, yawOff, damage, silent) => combat.fire({
-      owner: 'player', kind: 'player', x: px + fx * 3.1 + rx * off, y: 1.6, z: pz + fz * 3.1 + rz * off, fromX: tank.pos.x, fromZ: tank.pos.z,
+      owner: 'player', kind: 'player', x: px + fx * tank.muzzle + rx * off, y: 1.6, z: pz + fz * tank.muzzle + rz * off, fromX: tank.pos.x, fromZ: tank.pos.z,
       yaw: yaw + yawOff, speed: PLAYER.projectileSpeed, damage, range: s.range, splash: s.splash, silent,
     });
     barrels.forEach((off, i) => make(off, 0, s.damage * s.barrelShare, i > 0));
     for (let k = 1; k <= s.sidePairs; k++) for (const sign of [-1, 1]) make(0, sign * k * s.sideAngle, s.damage * s.sideShare, true);
+    // flashes at the side gun pods, and a spent casing out of the breech
+    const spread = game.state.levels.spread;
+    for (let k = 1; k <= s.sidePairs; k++) if (spread >= (k === 1 ? 2 : 5)) for (const sign of [-1, 1]) {
+      const x = k === 1 ? 1.14 : 1.42, a = yaw - sign * k * s.sideAngle;
+      game.fx.muzzle(px + rx * x * sign - Math.sin(a) * 1.1, 1.65, pz + rz * x * sign - Math.cos(a) * 1.1, a, 0.45);
+    }
+    game.fx.casing(px - fx * 0.3 + rx * 0.9, 1.9, pz - fz * 0.3 + rz * 0.9, yaw);
+    game.haptic(12);
     barrelIndex = s.twin ? 1 - barrelIndex : 0;
     tank.kick(barrelIndex);
     if (s.twin) tank.barrelRecoil[1 - barrelIndex] = 0.34;
@@ -151,6 +159,7 @@ export function createCombat(scene, game) {
       playerFire(tank);
     }
     ring.position.set(tank.pos.x, 0.11, tank.pos.z);
+    ring.material.opacity = t ? 0.46 : 0.2; // quieter while nothing is in reach
     ring.scale.set(range, 1, range);
     ring.rotation.y = game.state.time * 0.04;
     ring.visible = tank.alive;
@@ -196,12 +205,12 @@ export function createCombat(scene, game) {
       }
     } else {
       const p = game.player;
-      if (p.alive && segDist(p.pos.x, p.pos.z, ax, az, nx, nz) < PLAYER.hitRadius) { endShot(s, nx, nz, false); game.sfxAt('hit', nx, nz); combat.damagePlayer(s.damage); return; }
+      if (p.alive && segDist(p.pos.x, p.pos.z, ax, az, nx, nz) < PLAYER.hitRadius) { endShot(s, nx, nz, false); game.sfxAt('hit', nx, nz); combat.damagePlayer(s.damage, s.ox, s.oz); return; }
     }
     if (!game.world.lineOfSight(ax, az, nx, nz)) { endShot(s, ax, az, false); return; }
     if (reached) {
       endShot(s, nx, nz, true);
-      if (s.owner === 'enemy' && s.splash && game.player.alive && Math.hypot(game.player.pos.x - nx, game.player.pos.z - nz) < s.splash + 1) combat.damagePlayer(s.damage * 0.5);
+      if (s.owner === 'enemy' && s.splash && game.player.alive && Math.hypot(game.player.pos.x - nx, game.player.pos.z - nz) < s.splash + 1) combat.damagePlayer(s.damage * 0.5, nx, nz);
     }
   }
 
@@ -240,7 +249,7 @@ export function createCombat(scene, game) {
       if (k >= 1) {
         l.on = false;
         fx.explosion(l.tx, 0.6, l.tz, 0.9); game.sfxAt('explosion', l.tx, l.tz);
-        if (game.player.alive && Math.hypot(game.player.pos.x - l.tx, game.player.pos.z - l.tz) < l.radius + 0.8) combat.damagePlayer(l.damage);
+        if (game.player.alive && Math.hypot(game.player.pos.x - l.tx, game.player.pos.z - l.tz) < l.radius + 0.8) combat.damagePlayer(l.damage, l.tx, l.tz);
       }
     }
     cores.count = n;

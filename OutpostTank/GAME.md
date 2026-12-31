@@ -16,15 +16,57 @@ Fight → collect gold → bank it in the hangar → upgrade at the terminal →
 
 ## Controls
 
-| | PC (pointer devices) | Touch devices |
+The two schemes are separate: touch devices get only the on-screen controls, pointer devices only the keyboard.
+
+| | PC | Touch |
 |---|---|---|
-| Drive (8-way, arcade) | WASD / arrows | one left joystick (appears where you touch) |
-| Aim + fire | automatic | automatic |
+| Throttle forward / reverse | W / S (↑ / ↓) | left thumb lever (analog, springs back) |
+| Turn the hull (also at standstill) | A / D (← / →) | right thumb steering pad (analog) |
+| Brake / skid | Space | FREN |
+| Turbo | Shift | TURBO |
+| Camera: follow ↔ north-fixed | C, or settings | settings |
 | Shop (at the terminal) | E | "Mağaza" button |
 | Zoom | mouse wheel | — |
 | Pause / settings | Esc, P or gear | gear |
 
+Aim and fire stay automatic. A = turn left and D = turn right, also while reversing (the tracks decide, not the direction of travel).
 Touch UI is chosen by `(hover: none) and (pointer: coarse)`; `?touch` forces it for testing on a desktop.
+
+## The tank
+
+**Driving** (`TANK` in `config.js`): the engine spools up, torque falls off with speed, the opposite lever brakes before it reverses,
+sideways motion is damped by track grip (the brake loosens it), and the yaw rate has its own inertia. Reverse is 60 % of top speed.
+Turning costs a little speed. Walls take away the inward velocity, swing the hull on off-centre hits and thud on hard ones.
+The hull rides on a spring-damper (squat, dive, lean, bumps, recoil, incoming hits); road wheels, sprockets and track links move
+with each track's own surface speed.
+
+**Turbo**: 2.2 s of +45 % speed, 8 s to refill. **Ramming** (above 3.6 m/s): flattens crates, hurts and shoves robots
+(not the boss); above 5.5 m/s it flattens perimeter fence, which stays down until reload. Barrels stay solid.
+
+**Damage**: smoke below 50 % armour, flames below 25 %; death throws the turret off the wreck.
+
+**Upgrades on the model** (`tankkit.js`): cumulative, one set of parts per level.
+
+| Upgrade | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|
+| Gövde | side skirt plates | front plates + spare links | turret cheek wedges | reactive bricks | side cage, ram blades, roof plate |
+| Hasar | shell rack | wider rack | heavy mantlet | ammo locker | roof rounds, red barrel bands |
+| Atış hızı | drum loader | feed chute | barrel cooling rings | second drum | spinning fan |
+| Namlu | longer barrel | wide muzzle brake | twin-gun cradle | bore evacuators | siege brakes + braces |
+| Saçılım | launcher tubes | side gun pods | armoured pods | rear tubes | outer pods |
+| Menzil | whip antenna | gunner optic | flag antenna | rotating radar | rangefinder ears + sensor |
+| Sürat | tall exhausts | air scoops | supercharger | mud flaps + stripes | twin turbines + wing |
+| Kargo | rear basket | crates | side bags | jerry cans + tarp | trailer deck |
+| Mıknatıs | right magnet | left magnet | copper coils | electromagnet boom | spinning field coils |
+
+Gold bars stacked at the back show how full the hold is.
+
+**HUD**: vehicle cluster (top-down schematic with live turret and track motion, speed, state, segmented armour with damage ghost,
+gun reload, turbo, cargo, nine module levels; compact card on touch), incoming-fire wedges around the tank, a pointer to the hangar
+when the hold is full or armour is below 30 %. The workshop has a draggable 3D turntable that paints the next level's parts amber.
+
+**Track marks** (`trails.js`): one ribbon per track in a 3200-quad ring buffer (one draw call), darker on loose ground and in skids,
+fading out in the shader after 26 s. D1, D4 and the boss leave ribbons; D2 and D3 leave footprints.
 
 ## Rules
 
@@ -85,8 +127,9 @@ Gameplay numbers are in `src/game/config.js`:
 
 | Block | What |
 |---|---|
-| `PLAYER` | drive, turn, suspension spring, recoil, weapon, repair, spawn points |
-| `CAMERA` | tilt, zoom limits, follow, portrait framing |
+| `PLAYER` | top speed, hull circles, suspension, recoil, weapon, repair, spawn points |
+| `TANK` | drivetrain, steering, grip, turbo, ramming, thumb travel |
+| `CAMERA` | tilt, zoom limits, follow, heading follow, speed zoom, portrait framing |
 | `ENEMIES`, `ZONES` | robot stats; aggro, leash, respawn, interior zones |
 | `BOSS` | HP ladder, weapons, leash, drops |
 | `ECONOMY`, `COSTS`, `UPGRADES` | gold, magnet, destructibles, prices |
@@ -104,6 +147,6 @@ All sound is synthesised with WebAudio and starts after the first input. To use 
 
 ## Code map (`src/game/`)
 
-`main` loop/camera/lights · `config` · `state` `save` · `input` · `world` collisions, gates, destructibles · `meshutil` draw-call merging · `tank` · `zones` `enemies` `boss` · `combat` · `fx` · `economy` `upgrades` · `hud` + `ui.css` · `sfx` `music`.
+`main` loop/camera/lights · `config` · `state` `save` · `input` (drive schemes) · `tank` (physics) `tankmodel` (visual) `tankkit` (upgrade parts) `trails` `tankhud` `preview` · `world` collisions, gates, destructibles · `meshutil` draw-call merging · `zones` `enemies` `boss` · `combat` · `fx` · `economy` `upgrades` · `hud` + `ui.css` · `sfx` `music`.
 
 `game.html?debug` exposes `window.__game` (`tick(seconds)`, `draw()`), used for scripted testing.

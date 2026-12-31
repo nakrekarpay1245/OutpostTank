@@ -3,19 +3,33 @@
 export const LOOP = { maxDt: 0.05, pixelRatioDesktop: 1.75, pixelRatioTouch: 1.4 };
 
 export const PLAYER = {
-  hp: 100, speed: 8.5, accel: 15, brake: 22, turnTau: 0.065, maxTurnRate: 12,
-  driveCone: 1.15,               // rad: hull must be roughly aligned before it pulls away
+  hp: 100, speed: 8.5,           // top forward speed (m/s); the speed upgrade scales it
   radius: 1.35, halfLen: 1.1, hitRadius: 1.6,    // two collision circles along the hull
-  spring: 256, damping: 21,      // suspension: settles in ~0.4 s
-  accelPitch: 1.2, turnRoll: 0.085, bumpGain: 1.0,
+  spring: 190, damping: 15,      // hull suspension: heavy, one visible rebound
+  accelPitch: 1.5, turnRoll: 0.085, bumpGain: 1.0,
   fireInterval: 0.7, damage: 20, range: 18,
   projectileSpeed: 42, turretRate: 7, turretSharp: 12, aimTolerance: 0.12,
-  recoilKick: 0.55, recoilNudge: 0.5,
+  recoilKick: 0.55, recoilNudge: 0.9,
   repairPerSec: 12, spawn: { x: 0, z: 19, yaw: Math.PI }, respawn: { x: 0, z: 10.1, yaw: Math.PI },
   deathDelay: 2.2,
 };
 
-export const CAMERA = { fov: 38, height: 27, back: 19, zoomMin: 0.65, zoomMax: 1.55, portraitMax: 1.8, portraitPow: 0.75, lead: 0.28, follow: 6 };
+// tracked-vehicle handling
+export const TANK = {
+  accel: 7.5, brake: 17, coast: 6.5, handbrake: 20,   // m/s^2
+  reverse: 0.6,                    // reverse top speed as a share of forward
+  spoolUp: 3.2, spoolDown: 6,      // engine response, 1/s
+  pivotRate: 2.25, turnRate: 1.8,  // rad/s at standstill / at top speed
+  yawAccel: 7.5, yawBrake: 12,     // rad/s^2
+  turnDrag: 0.16,                  // share of top speed lost in a full turn
+  grip: 10, slideGrip: 2.6, halfGauge: 1.2,
+  boostTime: 2.2, boostRecharge: 8, boostMin: 0.25, boostSpeed: 1.45, boostAccel: 1.9,
+  ramSpeed: 3.6, ramDamage: 3.2, ramCooldown: 0.7, fenceSpeed: 5.5,
+  touchTravel: 58,                 // px of thumb travel for full input
+};
+
+export const CAMERA = { fov: 38, height: 27, back: 19, zoomMin: 0.65, zoomMax: 1.55, portraitMax: 1.8, portraitPow: 0.75, lead: 0.3, follow: 6,
+  yawFollow: 2.4, ahead: 2.2, speedZoom: 0.09 };
 
 export const ENEMIES = {
   'EN-D1': { hp: 45, speed: 5.4, radius: 0.9, reward: 1, weapon: 'saw', damage: 5, range: 2.8, keep: 2.3, cooldown: 1.0, gauge: 1.1 },
@@ -72,8 +86,8 @@ export const UPGRADES = [
 ];
 
 export const FX = {
-  trackCap: 220, trackLife: 20, trackStep: 1.1,
-  particleCap: 420, dustSpeedFrac: 0.4,
+  trailQuads: 3200, trackLife: 26, trackStep: 0.3,
+  particleCap: 520, dustSpeedFrac: 0.4,
   damageNumbers: 40,
 };
 

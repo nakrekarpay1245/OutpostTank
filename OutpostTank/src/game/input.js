@@ -1,29 +1,37 @@
-// Two schemes: keyboard (pointer devices) or one floating left joystick (touch devices).
-import { CAMERA } from './config.js';
+// Two separate driving schemes. Keyboard (pointer devices): throttle + steering keys, brake, turbo.
+// Touch devices: a throttle lever under the left thumb, a steering pad under the right, two buttons.
+// Only one scheme is ever created.
+import { CAMERA, TANK } from './config.js';
 
 export function isTouchDevice() {
   if (new URLSearchParams(location.search).has('touch')) return true;
   return matchMedia('(hover: none) and (pointer: coarse)').matches;
 }
 
-export function createInput(root, { touch, onInteract, onPause, onFirstGesture }) {
+const KEYS = {
+  up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  brake: ['Space'], boost: ['ShiftLeft', 'ShiftRight'],
+};
+const DRIVE = Object.values(KEYS).flat();
+
+export function createInput(root, { touch, onInteract, onPause, onCamera, onFirstGesture }) {
   const keys = new Set();
-  const move = { x: 0, z: 0 };       // desired world direction, length <= 1
-  const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+  const drive = { throttle: 0, steer: 0, brake: false, boost: false };
   let zoom = 1;
-  const off = [];
+  const off = [], releases = [];
   const on = (target, type, fn, opt) => { target.addEventListener(type, fn, opt); off.push(() => target.removeEventListener(type, fn, opt)); };
 
   const gesture = () => onFirstGesture?.();
   on(window, 'pointerdown', gesture);
   on(window, 'keydown', gesture);
 
-  const DRIVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   if (!touch) {
     on(window, 'keydown', e => {
-      if (e.target instanceof HTMLInputElement && e.code.startsWith('Arrow')) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) { if (e.code !== 'Escape') return; }
+      if (e.code === 'Space' && e.target.closest?.('.ot-overlay')) return; // Space still presses menu buttons
       if (DRIVE.includes(e.code)) { keys.add(e.code); e.preventDefault(); }
       else if (e.code === 'KeyE' && !e.repeat) onInteract();
+      else if (e.code === 'KeyC' && !e.repeat) onCamera();
       else if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) onPause(e.code);
     });
     on(window, 'keyup', e => keys.delete(e.code));
@@ -34,56 +42,84 @@ export function createInput(root, { touch, onInteract, onPause, onFirstGesture }
     }, { passive: false });
   }
 
-  const zoneEl = root.querySelector('.ot-stickzone');
-  const baseEl = root.querySelector('.ot-stick');
-  const knobEl = root.querySelector('.ot-knob');
-  const RADIUS = 56;
-  const release = () => {
-    stick.id = null; stick.x = stick.y = 0;
-    baseEl.classList.remove('live'); baseEl.style.left = baseEl.style.top = ''; knobEl.style.transform = '';
-  };
-  if (touch) {
-    on(zoneEl, 'pointerdown', e => {
-      if (stick.id !== null) return;
+  const capture = (el, id) => { try { el.setPointerCapture(id); } catch { /* synthetic events */ } };
+
+  /** one-axis floating control; value in -1..1 (throttle: up = +1, steer: right = +1) */
+  function axis(zoneSel, baseSel, vertical) {
+    const zone = root.querySelector(zoneSel), base = root.querySelector(baseSel), knob = base.querySelector('.ot-knob');
+    const R = TANK.touchTravel;
+    const s = { id: null, origin: 0, value: 0 };
+    const release = () => {
+      s.id = null; s.value = 0;
+      base.classList.remove('live'); base.style.left = base.style.top = base.style.right = base.style.bottom = ''; knob.style.transform = '';
+    };
+    const move = e => {
+      if (e.pointerId !== s.id) return;
+      const d = Math.max(-R, Math.min(R, (vertical ? e.clientY : e.clientX) - s.origin));
+      s.value = (vertical ? -d : d) / R;
+      knob.style.transform = vertical ? `translateY(${d}px)` : `translateX(${d}px)`;
+    };
+    on(zone, 'pointerdown', e => {
+      if (s.id !== null) return;
       e.preventDefault();
-      stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY;
-      try { zoneEl.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
-      const r = root.getBoundingClientRect();
-      baseEl.classList.add('live');
-      baseEl.style.left = `${e.clientX - r.left - 64}px`; baseEl.style.top = `${e.clientY - r.top - 64}px`;
+      s.id = e.pointerId; s.origin = vertical ? e.clientY : e.clientX;
+      capture(zone, e.pointerId);
+      const r = root.getBoundingClientRect(), w = base.offsetWidth, h = base.offsetHeight;
+      base.classList.add('live');
+      // the steering pad only slides sideways, so it never ends up under the buttons
+      if (!vertical) { base.style.right = 'auto'; base.style.left = `${Math.max(4, Math.min(r.width - w - 4, e.clientX - r.left - w / 2))}px`; return; }
+      base.style.right = base.style.bottom = 'auto';
+      base.style.left = `${Math.max(4, Math.min(r.width - w - 4, e.clientX - r.left - w / 2))}px`;
+      base.style.top = `${Math.max(4, Math.min(r.height - h - 4, e.clientY - r.top - h / 2))}px`;
     });
-    on(zoneEl, 'pointermove', e => {
-      if (e.pointerId !== stick.id) return;
-      let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
-      const d = Math.hypot(dx, dy);
-      if (d > RADIUS) { dx *= RADIUS / d; dy *= RADIUS / d; }
-      stick.x = dx / RADIUS; stick.y = dy / RADIUS;
-      knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
-    });
-    on(zoneEl, 'pointerup', release);
-    on(zoneEl, 'pointercancel', release);
+    on(zone, 'pointermove', move);
+    on(zone, 'pointerup', e => { if (e.pointerId === s.id) release(); });
+    on(zone, 'pointercancel', e => { if (e.pointerId === s.id) release(); });
+    releases.push(release);
+    return s;
   }
-  on(window, 'blur', () => { keys.clear(); release(); });
+
+  function hold(sel) {
+    const el = root.querySelector(sel);
+    const s = { id: null };
+    const release = () => { s.id = null; el.classList.remove('live'); };
+    on(el, 'pointerdown', e => { e.preventDefault(); s.id = e.pointerId; el.classList.add('live'); capture(el, e.pointerId); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) on(el, t, release);
+    on(el, 'contextmenu', e => e.preventDefault());
+    releases.push(release);
+    return s;
+  }
+
+  const lever = touch && axis('.ot-zone-l', '.ot-lever', true);
+  const pad = touch && axis('.ot-zone-r', '.ot-steer', false);
+  const brakeBtn = touch && hold('.ot-btn-brake');
+  const boostBtn = touch && hold('.ot-btn-boost');
+
+  const clear = () => { keys.clear(); releases.forEach(f => f()); };
+  on(window, 'blur', clear);
+
+  // dead zone + gentle curve for fine control
+  const shape = (v, dead, curve) => Math.sign(v) * Math.pow(Math.max(0, Math.min(1, (Math.abs(v) - dead) / (0.92 - dead))), curve);
+  const held = k => KEYS[k].some(c => keys.has(c));
 
   return {
-    move,
+    drive,
     get zoom() { return zoom; },
     read() {
-      let x = 0, z = 0;
       if (touch) {
-        const m = Math.hypot(stick.x, stick.y);
-        if (m > 0.15) { const s = Math.min(1, (m - 0.15) / 0.7) / m; x = stick.x * s; z = stick.y * s; }
+        drive.throttle = shape(lever.value, 0.12, 1);
+        drive.steer = shape(pad.value, 0.1, 1.35);
+        drive.brake = brakeBtn.id !== null;
+        drive.boost = boostBtn.id !== null;
       } else {
-        if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
-        if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
-        if (keys.has('KeyW') || keys.has('ArrowUp')) z -= 1;
-        if (keys.has('KeyS') || keys.has('ArrowDown')) z += 1;
-        const m = Math.hypot(x, z); if (m > 1) { x /= m; z /= m; }
+        drive.throttle = (held('up') ? 1 : 0) - (held('down') ? 1 : 0);
+        drive.steer = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
+        drive.brake = held('brake');
+        drive.boost = held('boost');
       }
-      move.x = x; move.z = z;
-      return move;
+      return drive;
     },
-    clear() { keys.clear(); release(); },
+    clear,
     dispose() { off.forEach(f => f()); },
   };
 }

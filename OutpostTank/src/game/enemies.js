@@ -57,6 +57,17 @@ export class Enemy {
 
   die() { this.alive = false; this.state = 'dead'; this.hp = 0; this.root.visible = false; }
 
+  // D1 and D4 run on tracks (continuous ribbons); D2 and D3 walk (alternating prints)
+  leaveMarks(trails, walking) {
+    const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw), half = this.def.gauge * 0.55;
+    if (this.type === 'EN-D1' || this.type === 'EN-D4') {
+      for (const s of [-1, 1]) trails.lane(`${this.root.id}${s}`, this.pos.x + rx * half * s, this.pos.z + rz * half * s, rx, rz, 0.34, 0.5);
+    } else if (walking && this.trackDist > 0.8) {
+      this.trackDist = 0; this.foot = -(this.foot || 1);
+      trails.stamp(this.pos.x + rx * half * this.foot, this.pos.z + rz * half * this.foot, this.yaw, 0.4, 0.45, 0.55);
+    }
+  }
+
   takeDamage(dmg) { this.hp -= dmg; this.flinch = 1; this.sinceHit = 0; }
 
   update(dt, game) {
@@ -106,7 +117,7 @@ export class Enemy {
     this.cooldown -= dt;
     if (this.state === 'chase' && player.alive) {
       if (d.weapon === 'saw') {
-        if (dist < d.range && this.cooldown <= 0) { this.cooldown = d.cooldown; combat.damagePlayer(d.damage); fx.impact(player.pos.x - dx / dist * 1.6, 1, player.pos.z - dz / dist * 1.6, 6, false); }
+        if (dist < d.range && this.cooldown <= 0) { this.cooldown = d.cooldown; combat.damagePlayer(d.damage, this.pos.x, this.pos.z); fx.impact(player.pos.x - dx / dist * 1.6, 1, player.pos.z - dz / dist * 1.6, 6, false); }
       } else if (dist <= d.range && this.cooldown <= 0 && world.lineOfSight(this.pos.x, this.pos.z, player.pos.x, player.pos.z)) {
         this.cooldown = d.cooldown;
         if (d.weapon === 'burst') { this.burstLeft = d.burst; this.burstTimer = 0; }
@@ -135,7 +146,7 @@ export class Enemy {
     this.root.rotation.y = this.yaw;
 
     this.trackDist += moved;
-    if (this.trackDist > FX.trackStep) { this.trackDist %= FX.trackStep; fx.trackMark(this.pos.x, this.pos.z, this.yaw, d.gauge * 0.62); }
+    this.leaveMarks(game.trails, walking);
     this.dustTimer -= dt;
     if (walking && moved / dt > d.speed * FX.dustSpeedFrac && this.dustTimer <= 0 && dist < 45) {
       this.dustTimer = (this.type === 'EN-D1' ? 0.22 : 0.16) / fx.density;

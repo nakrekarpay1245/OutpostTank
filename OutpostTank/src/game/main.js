@@ -1,11 +1,12 @@
 // Composition root: renderer, lights, camera, loop, degrade ladder and game events.
 import * as THREE from 'three';
+import { createTrails } from './trails.js';
 import { LOOP, CAMERA, LIGHT, DEGRADE, PLAYER, ECONOMY, BOSS, AUDIO, ENEMIES } from './config.js';
 import { createState } from './state.js';
 import { createInput, isTouchDevice } from './input.js';
 import { createWorld } from './world.js';
 import { createFx } from './fx.js';
-import { createTank } from './tank.js';
+import { createTank, wrap } from './tank.js';
 import { createZones } from './zones.js';
 import { createBoss } from './boss.js';
 import { createCombat } from './combat.js';
@@ -49,7 +50,8 @@ export function startGame(container) {
   // ---------- systems ----------
   const world = createWorld(scene);
   const fx = createFx(scene);
-  const player = createTank(scene, statsFor(state.levels));
+  const trails = createTrails(scene);
+  const player = createTank(scene, statsFor(state.levels), state.levels);
   const zones = createZones(scene);
   const boss = createBoss(scene, state);
   const audio = createAudioCore(state.settings);
@@ -58,9 +60,10 @@ export function startGame(container) {
   let dead = 0;
 
   const game = {
-    state, player, world, fx, zones, boss, scene, camera, renderer,
+    state, player, world, fx, trails, zones, boss, scene, camera, renderer,
     units: [...zones.enemies, boss],
     sfx: (name, vol) => sfx.play(name, vol),
+    haptic: ms => { if (touch && state.settings.haptics) navigator.vibrate?.(ms); },
     sfxAt: (name, x, z) => sfx.play(name, Math.max(0, Math.min(1, 1.25 - Math.hypot(x - player.pos.x, z - player.pos.z) / 40))),
   };
   const combat = game.combat = createCombat(scene, game);
@@ -77,14 +80,17 @@ export function startGame(container) {
         const before = player.stats.maxHp;
         if (!buy(state, id)) return;
         player.applyStats(statsFor(state.levels));
+        player.applyLevels(state.levels);
+        player.stats.maxHp > before && (player.hv += 1.5);
         player.hp = Math.min(player.stats.maxHp, player.hp + player.stats.maxHp - before);
         boss.rescale();
         sfx.play('buy'); hud.renderShop(id);
       },
       mute: key => { state.settings[key] = !state.settings[key]; audio.apply(AUDIO.musicRatio); state.persist(); sfx.play('click'); hud.renderMenu(); },
+      haptics: () => { state.settings.haptics = !state.settings.haptics; state.persist(); game.haptic(30); hud.renderMenu(); },
       setting: (key, value) => {
         state.settings[key] = value; state.persist();
-        if (key === 'shadows') applyShadowSetting(); else audio.apply(AUDIO.musicRatio);
+        if (key === 'shadows') applyShadowSetting(); else if (key !== 'camera') audio.apply(AUDIO.musicRatio);
       },
     },
   });
@@ -93,6 +99,10 @@ export function startGame(container) {
   const controls = createInput(root, {
     touch,
     onInteract: () => interact(),
+    onCamera: () => {
+      state.settings.camera = state.settings.camera === 'follow' ? 'north' : 'follow'; state.persist();
+      hud.toast(state.settings.camera === 'follow' ? 'Kamera: araç takip' : 'Kamera: sabit (kuzey)');
+    },
     onPause: code => { if (state.shopOpen) { if (code === 'Escape') closeShop(); } else setPaused(!state.paused); },
     onFirstGesture: () => {
       if (audio.unlock()) { audio.apply(AUDIO.musicRatio); sfx.init(); music.start(); }
@@ -109,7 +119,7 @@ export function startGame(container) {
     if (state.paused) return;
     if (state.shopOpen) { closeShop(); return; }
     if (!nearTerminal()) return;
-    state.shopOpen = true; controls.clear(); player.speed = 0; sfx.play('click'); hud.openShop();
+    state.shopOpen = true; controls.clear(); player.stop(); sfx.play('click'); hud.openShop();
   }
   function closeShop() { state.shopOpen = false; hud.closeShop(); }
   function setPaused(p) {
@@ -118,17 +128,20 @@ export function startGame(container) {
   }
 
   // ---------- events ----------
-  game.onPlayerHurt = () => { hud.hurt(); sfx.play('hurt'); fx.shake = Math.max(fx.shake, 0.22); };
+  game.onPlayerHurt = (dmg, sx, sz) => {
+    hud.hurt(); hud.hit(sx, sz, dmg); sfx.play('hurt'); fx.shake = Math.max(fx.shake, 0.22);
+    player.jolt(dmg, sx, sz); game.haptic(Math.min(80, 20 + dmg * 3));
+  };
   game.onPlayerDeath = () => {
     player.alive = false; dead = PLAYER.deathDelay;
     const lost = state.cargo; state.cargo = 0; state.persist();
     fx.explosion(player.pos.x, 1.2, player.pos.z, 1.8); fx.deathPop(player.pos.x, player.pos.z, 1.3); sfx.play('bigExplosion');
-    player.root.visible = false;
+    player.die(); controls.clear();
     combat.clearEnemyFire();
     hud.showDeath(lost);
   };
   function respawn() {
-    player.place(PLAYER.respawn); player.hp = player.stats.maxHp; player.alive = true; player.root.visible = true;
+    player.place(PLAYER.respawn); player.hp = player.stats.maxHp; player.alive = true; player.drop(); trails.lift('pl0'); trails.lift('pl1');
     hud.hideDeath(); snapCamera();
   }
   game.onUnitHit = (u, dmg) => { hud.number(u.pos.x, u.isBoss ? 4 : 2.2, u.pos.z, String(Math.round(dmg)), u.isBoss ? '#f0b35a' : '#fff4df'); hud.tick(u); };
@@ -182,7 +195,7 @@ export function startGame(container) {
   const focus = new THREE.Vector3(), sunOffset = new THREE.Vector3(...LIGHT.sunOffset);
   const lightRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunOffset).normalize();
   const lightUp = new THREE.Vector3().crossVectors(sunOffset, lightRight).normalize(), snapped = new THREE.Vector3();
-  let distance = 1;
+  let distance = 1, stale = true;
   function resize() {
     const w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
@@ -191,36 +204,43 @@ export function startGame(container) {
     distance = w < h ? Math.min(CAMERA.portraitMax, Math.pow(h / w, CAMERA.portraitPow)) : h < 500 ? 0.9 : 1;
     camera.updateProjectionMatrix();
     hud?.resize(w, h);
+    stale = true;
   }
+  let camYaw = 0, zoomOut = 0;
+  const wantYaw = () => state.settings.camera === 'follow' ? player.yaw : 0;
   function updateCamera(dt) {
-    const lead = player.speed * CAMERA.lead;
+    // the camera swings round behind the hull with a lag, so steering feels like driving
+    if (player.alive) camYaw = wrap(camYaw + wrap(wantYaw() - camYaw) * (1 - Math.exp(-CAMERA.yawFollow * dt)));
+    const fx0 = -Math.sin(camYaw), fz0 = -Math.cos(camYaw);
+    const ahead = state.settings.camera === 'follow' ? CAMERA.ahead : 0;
     const k = 1 - Math.exp(-CAMERA.follow * dt);
-    focus.x += (player.pos.x - Math.sin(player.yaw) * lead - focus.x) * k;
-    focus.z += (player.pos.z - Math.cos(player.yaw) * lead - focus.z) * k;
-    const z = controls.zoom * distance, s = fx.shake;
-    camera.position.set(focus.x + (Math.random() - 0.5) * s, CAMERA.height * z + (Math.random() - 0.5) * s, focus.z + CAMERA.back * z);
+    focus.x += (player.pos.x + player.vx * CAMERA.lead + fx0 * ahead - focus.x) * k;
+    focus.z += (player.pos.z + player.vz * CAMERA.lead + fz0 * ahead - focus.z) * k;
+    zoomOut += (Math.min(1.5, Math.abs(player.speed) / player.stats.speed) * CAMERA.speedZoom - zoomOut) * (1 - Math.exp(-2 * dt));
+    const z = controls.zoom * distance * (1 + zoomOut), s = fx.shake;
+    camera.position.set(focus.x - fx0 * CAMERA.back * z + (Math.random() - 0.5) * s, CAMERA.height * z + (Math.random() - 0.5) * s, focus.z - fz0 * CAMERA.back * z + (Math.random() - 0.5) * s);
     camera.lookAt(focus.x, 0.5, focus.z);
     scene.fog.near = LIGHT.fog[1] * Math.max(1, z); scene.fog.far = LIGHT.fog[2] * Math.max(1, z);
     // the small shadow box follows the player, snapped to texels so edges do not shimmer
     const texel = LIGHT.shadowBox / sun.shadow.mapSize.x;
-    snapped.set(player.pos.x, 0, player.pos.z - 4);
+    snapped.set(player.pos.x + fx0 * 4, 0, player.pos.z + fz0 * 4);
     const u = snapped.dot(lightRight), v = snapped.dot(lightUp);
     snapped.addScaledVector(lightRight, Math.round(u / texel) * texel - u).addScaledVector(lightUp, Math.round(v / texel) * texel - v);
     sun.target.position.copy(snapped); sun.position.copy(snapped).add(sunOffset);
   }
-  function snapCamera() { focus.set(player.pos.x, 0, player.pos.z); }
+  function snapCamera() { camYaw = wantYaw(); focus.set(player.pos.x, 0, player.pos.z); }
 
   // ---------- simulation ----------
   function step(dt) {
     state.time += dt;
     if (dead > 0 && (dead -= dt) <= 0) respawn();
-    const move = controls.read();
-    player.update(dt, move, world, fx, state.time);
+    player.update(dt, controls.read(), game);
     zones.update(dt, game);
     boss.update(dt, game);
     combat.updatePlayer(dt, player);
     combat.update(dt);
     economy.update(dt);
+    trails.update(state.time);
   }
 
   function status() {
@@ -232,17 +252,24 @@ export function startGame(container) {
     if (zone) return `${zone.name} — <b>${zone.members.filter(e => e.alive).length}/${zone.members.length}</b>`;
     return '';
   }
-  const view = { camera, player, target: null, prompt: '', status: '', boss: null };
+  const view = { camera, player, camYaw: 0, screen: { x: 0, y: 0, w: 1, h: 1 }, home: PLAYER.respawn, target: null, prompt: '', status: '', boss: null };
+  const projected = new THREE.Vector3();
   function render(dt) {
     world.update(dt, state.time, player.pos, state.shopOpen);
     updateCamera(dt);
     camera.updateMatrixWorld();
+    projected.set(player.pos.x, 1.2, player.pos.z).project(camera);
+    view.screen.w = root.clientWidth || window.innerWidth; view.screen.h = root.clientHeight || window.innerHeight;
+    view.screen.x = (projected.x * 0.5 + 0.5) * view.screen.w; view.screen.y = (0.5 - projected.y * 0.5) * view.screen.h;
+    view.camYaw = camYaw;
     view.target = combat.target;
     view.prompt = !state.shopOpen && !state.paused && nearTerminal() ? 'Mağaza' : '';
     view.status = status();
     view.boss = boss.alive && (boss.state === 'aggro' || boss.state === 'return') ? boss : null;
     hud.update(dt, view);
-    renderer.render(scene, camera);
+    // the workshop covers the world: keep the last frame and leave the GPU to the turntable
+    if (!state.shopOpen || stale) renderer.render(scene, camera);
+    stale = false;
   }
 
   let raf = 0, last = performance.now(), running = true;
@@ -254,8 +281,10 @@ export function startGame(container) {
     const active = !state.paused && !state.shopOpen;
     if (active) { step(dt); fx.update(dt); }
     else if (state.shopOpen) state.time += dt;
-    sfx.engine(player.speed / player.stats.speed, active && player.alive);
+    const drive = controls.drive;
+    sfx.engine(Math.abs(player.speed) / player.stats.speed, active && player.alive, Math.min(1, Math.abs(player.throttle) + Math.abs(player.yawRate) * 0.35 + (drive.brake ? 0 : 0.0)), player.boosting);
     render(dt);
+    if (state.shopOpen) hud.renderPreview(dt || 1 / 60);
     if (active && !document.hidden && real < 5) quality.sample(real); // only skips tab-switch gaps
   }
 
@@ -276,7 +305,7 @@ export function startGame(container) {
       input: controls, audio, music, sfxSystem: sfx, quality, sun,
       /** advance the simulation without waiting for frames */
       tick(seconds, dt = 1 / 30) { for (let t = 0; t < seconds; t += dt) { step(dt); fx.update(dt); world.update(dt, state.time, player.pos, false); } },
-      draw() { snapCamera(); render(1 / 60); },
+      draw() { snapCamera(); render(1 / 60); if (state.shopOpen) hud.renderPreview(1 / 60); },
     });
   }
 
