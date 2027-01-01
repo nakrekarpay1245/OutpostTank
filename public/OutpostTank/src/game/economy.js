@@ -70,10 +70,11 @@ export function createEconomy(scene, game) {
           if (free > 0) {
             const take = Math.min(free, c.value);
             state.cargo += take; c.value -= take;
-            game.sfx('coin', 1, 1 + Math.min(streak, 8) * 0.045); game.onCoin(take);
+            game.sfx(take >= 5 ? 'coin_big' : 'coin', 1, take >= 5 ? 1 : 1 + Math.min(streak, 8) * 0.045); game.onCoin(take);
+            game.fx.pickup(c.x, c.y, c.z, take >= 5);
             streak++; streakT = 0.8;
             if (c.value <= 0) { c.on = false; continue; }
-          } else if (fullWarn <= 0) { fullWarn = 4; game.toast('Yük dolu — hangara dön', 'danger'); }
+          } else if (fullWarn <= 0) { fullWarn = 4; game.sfx('full'); game.toast('Yük dolu — hangara dön', 'danger'); }
         }
         dummy.position.set(c.x, c.y + Math.sin(c.age * 4) * 0.08, c.z);
         dummy.rotation.set(0, c.age * 4, 0);
@@ -89,7 +90,7 @@ export function createEconomy(scene, game) {
         if (deposit > 0) {
           state.balance += deposit; state.cargo = 0; state.persist();
           const hint = affordable(state) ? ' · atölyede yükseltme hazır' : '';
-          game.sfx('bank'); game.toast(`Kasaya yatırıldı: +${deposit}${hint}`, 'success');
+          game.sfx('bank'); game.fx.bank(player.pos.x, player.pos.z, deposit); game.toast(`Kasaya yatırıldı: +${deposit}${hint}`, 'success');
         }
         if (player.hp < stats.maxHp) {
           player.hp = Math.min(stats.maxHp, player.hp + PLAYER.repairPerSec * dt);

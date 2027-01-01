@@ -15,6 +15,7 @@ import { createEconomy } from './economy.js';
 import { createHud } from './hud.js';
 import { createAudioCore, createSfx } from './sfx.js';
 import { createMusic } from './music.js';
+import { createDirector } from './director.js';
 import { statsFor, buy, totalLevels, affordable } from './upgrades.js';
 import { LAYOUT } from '../map/layout.js';
 
@@ -55,7 +56,7 @@ export function startGame(container) {
   const player = createTank(scene, statsFor(state.levels), state.levels);
   const zones = createZones(scene);
   const boss = createBoss(scene, state);
-  const audio = createAudioCore(state.settings);
+  const audio = createAudioCore(state.settings, { lite: touch });
   const sfx = createSfx(audio);
   const music = createMusic(audio);
   let dead = 0, hitStop = 0, slow = 0, beat = 0;
@@ -63,9 +64,9 @@ export function startGame(container) {
   const game = {
     state, player, world, fx, trails, zones, boss, scene, camera, renderer,
     units: [...zones.enemies, boss],
-    sfx: (name, vol) => sfx.play(name, vol),
+    sfx: (name, vol, pitch, delay) => sfx.play(name, vol, pitch, { delay }),
     haptic: ms => { if (touch && state.settings.haptics && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms); },
-    sfxAt: (name, x, z) => sfx.play(name, Math.max(0, Math.min(1, 1.25 - Math.hypot(x - player.pos.x, z - player.pos.z) / 40))),
+    sfxAt: (name, x, z, pitch) => sfx.at(name, x, z, 1, pitch),
   };
   const combat = game.combat = createCombat(scene, game);
   const economy = game.economy = createEconomy(scene, game);
@@ -75,11 +76,11 @@ export function startGame(container) {
     state, touch, zones: zones.zones, terminal,
     actions: {
       interact: () => interact(),
-      closeShop: () => { sfx.play('click'); closeShop(); },
-      resume: () => { sfx.play('click'); setPaused(false); },
+      closeShop: () => closeShop(),
+      resume: () => { sfx.play('resume'); setPaused(false); },
       help: () => { sfx.play('click'); hud.openBrief(); },
       briefDone: () => { sfx.play('click'); endBriefing(); },
-      settings: () => { if (state.shopOpen || hud.briefing) return; sfx.play('click'); setPaused(true); },
+      settings: () => { if (state.shopOpen || hud.briefing) return; sfx.play('pause'); setPaused(true); },
       buy: id => {
         const before = player.stats.maxHp;
         if (!buy(state, id)) return;
@@ -89,6 +90,7 @@ export function startGame(container) {
         player.hp = Math.min(player.stats.maxHp, player.hp + player.stats.maxHp - before);
         boss.rescale();
         sfx.play('buy'); hud.bought(id);
+        fx.upgrade(player.pos.x, player.pos.z); // seen as the workshop closes
       },
       mute: key => { state.settings[key] = !state.settings[key]; audio.apply(AUDIO.musicRatio); state.persist(); sfx.play('click'); hud.syncMenu(); },
       choose: id => {
@@ -116,13 +118,15 @@ export function startGame(container) {
     onPause: code => {
       if (state.shopOpen) { if (code === 'Escape') closeShop(); }
       else if (hud.briefing) endBriefing();
-      else setPaused(!state.paused);
+      else { sfx.play(state.paused ? 'resume' : 'pause'); setPaused(!state.paused); }
     },
     onFirstGesture: () => {
-      if (audio.unlock()) { audio.apply(AUDIO.musicRatio); sfx.init(); music.start(); }
+      if (audio.unlock()) { audio.apply(AUDIO.musicRatio); sfx.init(); setTimeout(() => music.start(), 150); /* not inside the tap */ }
       else audio.resume();
     },
   });
+
+  const director = createDirector({ game, sfx, music, root });
 
   // ---------- shop / pause ----------
   const nearTerminal = () => player.alive && Math.hypot(player.pos.x - terminal.x, player.pos.z - terminal.z) < ECONOMY.interactRange;
@@ -130,9 +134,9 @@ export function startGame(container) {
     if (state.paused) return;
     if (state.shopOpen) { closeShop(); return; }
     if (!nearTerminal()) return;
-    state.shopOpen = true; controls.clear(); player.stop(); sfx.play('click'); hud.openShop();
+    state.shopOpen = true; controls.clear(); player.stop(); sfx.play('shop_open'); hud.openShop();
   }
-  function closeShop() { state.shopOpen = false; hud.closeShop(); }
+  function closeShop() { state.shopOpen = false; sfx.play('shop_close'); hud.closeShop(); }
   function setPaused(p) {
     state.paused = p; controls.clear(); sfx.engine(0, false);
     if (p) hud.openMenu(); else hud.closeMenu();
@@ -145,13 +149,13 @@ export function startGame(container) {
 
   // ---------- events ----------
   game.onPlayerHurt = (dmg, sx, sz) => {
-    hud.hurt(); hud.hit(sx, sz, dmg); sfx.play('hurt'); fx.shake = Math.max(fx.shake, 0.22);
+    hud.hurt(); hud.hit(sx, sz, dmg); sfx.play('hurt', Math.min(1, 0.45 + dmg / 18)); fx.shake = Math.max(fx.shake, 0.22);
     player.jolt(dmg, sx, sz); game.haptic(Math.min(80, 20 + dmg * 3));
   };
   game.onPlayerDeath = () => {
     player.alive = false; dead = PLAYER.deathDelay;
     const lost = state.cargo; state.cargo = 0; state.persist();
-    fx.explosion(player.pos.x, 1.2, player.pos.z, 1.8); fx.deathPop(player.pos.x, player.pos.z, 1.3); sfx.play('bigExplosion');
+    fx.explosion(player.pos.x, 1.2, player.pos.z, 1.8); fx.deathPop(player.pos.x, player.pos.z, 1.3); fx.playerDeath(player.pos.x, player.pos.z); sfx.play('bigExplosion'); sfx.play('death', 1, 1, { delay: 0.25 });
     player.die(); controls.clear();
     slow = FX.deathSlow;
     combat.clearEnemyFire();
@@ -160,15 +164,17 @@ export function startGame(container) {
   function respawn() {
     player.place(PLAYER.respawn); player.hp = player.stats.maxHp; player.alive = true; player.drop(); trails.lift('pl0'); trails.lift('pl1');
     slow = 0; hud.hideDeath(); snapCamera();
+    fx.respawn(player.pos.x, player.pos.z); sfx.play('respawn');
   }
   game.onUnitHit = (u, dmg) => { hud.damage(u, dmg); hud.tick(u); };
-  game.onAlert = e => { hud.alert(e); game.sfxAt('alert', e.pos.x, e.pos.z); };
+  game.onAlert = e => { hud.alert(e); game.sfxAt(`alert_${e.type.slice(3).toLowerCase()}`, e.pos.x, e.pos.z); };
   game.onUnitKilled = u => {
     if (u.isBoss) { u.die(game); return; }
     u.die(); zones.onKill(u);
     hitStop = FX.hitStop; fx.shake = Math.max(fx.shake, 0.14);
     fx.wreck(u.pos.x, u.pos.z, u.type === 'EN-D3' ? 1.4 : 1);
-    fx.deathPop(u.pos.x, u.pos.z, u.type === 'EN-D3' ? 1.4 : 1); game.sfxAt('explosion', u.pos.x, u.pos.z);
+    fx.deathPop(u.pos.x, u.pos.z, u.type === 'EN-D3' ? 1.4 : 1); game.sfxAt('explosion', u.pos.x, u.pos.z, u.type === 'EN-D3' ? 0.82 : 1);
+    fx.robotDeath(u.type, u.pos.x, u.pos.z); game.sfxAt(`die_${u.type.slice(3).toLowerCase()}`, u.pos.x, u.pos.z);
     economy.drop(u.pos.x, u.pos.z, ENEMIES[u.type].reward);
   };
   game.onBossDead = (x, z) => {
@@ -365,6 +371,8 @@ export function startGame(container) {
     else if (state.shopOpen) state.time += dt;
     const drive = controls.drive;
     sfx.engine(Math.abs(player.speed) / player.stats.speed, active && player.alive, Math.min(1, Math.abs(player.throttle) + Math.abs(player.yawRate) * 0.35 + (drive.brake ? 0 : 0.0)), player.boosting);
+    sfx.listen(player.pos.x, player.pos.z, camYaw);
+    director.update(dt, active);
     render(dt, active ? dt : 0);
     if (state.shopOpen) hud.renderPreview(dt || 1 / 60);
     if (active && !document.hidden && real < 5) quality.sample(real); // only skips tab-switch gaps
@@ -399,9 +407,9 @@ export function startGame(container) {
 
   if (new URLSearchParams(location.search).has('debug')) {
     window.__game = Object.assign(game, {
-      input: controls, audio, music, sfxSystem: sfx, quality, sun,
+      input: controls, audio, music, sfxSystem: sfx, director, quality, sun,
       /** advance the simulation without waiting for frames */
-      tick(seconds, dt = 1 / 30) { for (let t = 0; t < seconds; t += dt) { step(dt); fx.update(dt); world.update(dt, state.time, player.pos, false); } },
+      tick(seconds, dt = 1 / 30) { for (let t = 0; t < seconds; t += dt) { step(dt); fx.update(dt); world.update(dt, state.time, player.pos, false); sfx.listen(player.pos.x, player.pos.z, camYaw); director.update(dt, true); } },
       draw() { snapCamera(); render(1 / 60); if (state.shopOpen) hud.renderPreview(1 / 60); },
     });
   }
@@ -413,6 +421,6 @@ export function startGame(container) {
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
     document.removeEventListener('visibilitychange', onVisibility);
-    controls.dispose(); hud.dispose(); music.stop(); audio.close(); renderer.dispose(); root.remove();
+    controls.dispose(); director.dispose(); hud.dispose(); music.stop(); audio.close(); renderer.dispose(); root.remove();
   };
 }

@@ -131,11 +131,11 @@ export class Enemy {
     this.cooldown -= dt;
     if (this.state === 'chase' && player.alive) {
       if (d.weapon === 'saw') {
-        if (dist < d.range && this.cooldown <= 0) { this.cooldown = d.cooldown; combat.damagePlayer(d.damage, this.pos.x, this.pos.z); fx.impact(player.pos.x - dx / dist * 1.6, 1, player.pos.z - dz / dist * 1.6, 6, false); }
+        if (dist < d.range && this.cooldown <= 0) { this.cooldown = d.cooldown; combat.damagePlayer(d.damage, this.pos.x, this.pos.z); game.sfxAt('saw', this.pos.x, this.pos.z); fx.impact(player.pos.x - dx / dist * 1.6, 1, player.pos.z - dz / dist * 1.6, 6, false); }
       } else if (dist <= d.range && this.cooldown <= 0 && world.lineOfSight(this.pos.x, this.pos.z, player.pos.x, player.pos.z)) {
         this.cooldown = d.cooldown;
         if (d.weapon === 'burst') { this.burstLeft = d.burst; this.burstTimer = 0; }
-        else { this.windup = ZONES.windup[d.weapon]; game.sfxAt('charge', this.pos.x, this.pos.z); }
+        else { this.windup = ZONES.windup[d.weapon]; game.sfxAt(`charge_${d.weapon}`, this.pos.x, this.pos.z); }
       }
     }
     // the big shots charge up first: a swelling glow at the muzzle, then the round leaves

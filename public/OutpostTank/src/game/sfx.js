@@ -1,140 +1,291 @@
-// WebAudio synth engine. No files needed; add entries to SFX_FILES to override a synth with real audio.
-export const SFX_FILES = {
-  // shot: './assets/sfx/shot.ogg',
-};
+// WebAudio mixer and sound player. Every cue is synthesised in code (cues.js) into an AudioBuffer;
+// a file listed in assets/sfx/manifest.json replaces the synth for that cue (naming contract in GAME.md).
+import { CUES, LOOPS, renderCue, SR } from './cues.js';
+import { synthesise } from './synth.js';
+import { AUDIO } from './config.js';
 
-export function createAudioCore(settings) {
-  let ctx = null, sfxBus, musicBus, noise;
+const ASSETS = './assets/sfx/';
+/** code-side overrides, same contract as the manifest: { shot: 'shot.ogg' } */
+export const SFX_FILES = {};
+const AMBIENT = new Set(['wind', 'hum']);
+
+export function createAudioCore(settings, { lite = false } = {}) {
+  let ctx = null, comp, master, limit, sfxBus, musicBus, duckGain, reverbIn;
+  let ratio = AUDIO.musicRatio, asleep = false;
+
+  /** decaying stereo noise: the sense of an open, dusty basin */
+  function impulse(context, seconds, dampen) {
+    const n = Math.floor(context.sampleRate * seconds), buf = context.createBuffer(2, n, context.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      let low = 0;
+      for (let i = 0; i < n; i++) {
+        low += ((Math.random() * 2 - 1) - low) * dampen;
+        d[i] = low * Math.pow(1 - i / n, 2.6) * (i < context.sampleRate * 0.012 ? 0 : 1);
+      }
+    }
+    return buf;
+  }
+
+  /** the whole mixer graph; `context` may be an OfflineAudioContext (used to measure the mix) */
+  function build(context) {
+    ctx = context;
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.22;
+    master = ctx.createGain(); master.gain.value = AUDIO.master;
+    // last stage: transparent below -3 dBFS, rounds off pile-ups instead of letting them clip
+    limit = ctx.createWaveShaper();
+    const curve = new Float32Array(2049), knee = 0.7, room = 0.28;
+    for (let i = 0; i < curve.length; i++) {
+      const x = i / 1024 - 1, a = Math.abs(x);
+      curve[i] = a <= knee ? x : Math.sign(x) * (knee + room * Math.tanh((a - knee) / room));
+    }
+    limit.curve = curve;
+    comp.connect(master); master.connect(limit); limit.connect(ctx.destination);
+    sfxBus = ctx.createGain(); sfxBus.connect(comp);
+    musicBus = ctx.createGain(); duckGain = ctx.createGain(); musicBus.connect(duckGain); duckGain.connect(comp);
+    reverbIn = ctx.createGain();
+    const verb = ctx.createConvolver(); verb.buffer = impulse(ctx, lite ? 0.8 : 1.4, 0.35);
+    const wet = ctx.createGain(); wet.gain.value = 0.7;
+    reverbIn.connect(verb); verb.connect(wet); wet.connect(sfxBus);
+  }
+
   const core = {
-    get ctx() { return ctx; }, get sfxBus() { return sfxBus; }, get musicBus() { return musicBus; }, get noise() { return noise; },
+    lite,
+    get ctx() { return ctx; }, get sfxBus() { return sfxBus; }, get musicBus() { return musicBus; }, get reverbIn() { return reverbIn; },
+    get output() { return limit; },
+    impulse: (seconds, dampen) => impulse(ctx, seconds, dampen),
     /** must be called from a user gesture (autoplay policy) */
     unlock() {
-      if (ctx) { if (ctx.state !== 'running') ctx.resume(); return false; }
+      if (ctx) { core.resume(); return false; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
-      ctx = new AC();
-      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ctx.destination);
-      sfxBus = ctx.createGain(); musicBus = ctx.createGain(); sfxBus.connect(comp); musicBus.connect(comp);
-      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      const d = noise.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      build(new AC({ latencyHint: 'interactive' }));
       core.apply();
+      core.resume();
       return true;
     },
-    apply(musicRatio = 0.25) {
+    build(context) { build(context); core.apply(); },
+    apply(musicRatio = ratio) {
+      ratio = musicRatio;
       if (!ctx) return;
-      sfxBus.gain.value = settings.muteSfx ? 0 : settings.sfx;
-      musicBus.gain.value = settings.muteMusic ? 0 : settings.music * musicRatio;
+      const t = ctx.currentTime;
+      // the slider is squared: half way sounds half as loud
+      const curve = v => v * v / AUDIO.sfx;
+      sfxBus.gain.setTargetAtTime(settings.muteSfx ? 0 : curve(settings.sfx), t, 0.02);
+      musicBus.gain.setTargetAtTime(settings.muteMusic ? 0 : curve(settings.music) * musicRatio, t, 0.02);
     },
-    suspend() { ctx?.suspend(); },
-    resume() { if (ctx && ctx.state !== 'running') ctx.resume(); }, // iOS also reports 'interrupted'
+    /** dip the music under a big moment, then let it back */
+    duck(amount) {
+      if (!ctx || amount <= 0) return;
+      const g = duckGain.gain, t = ctx.currentTime;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(1 - amount, t, 0.03);
+      g.setTargetAtTime(1, t + 0.25 + amount, 0.6);
+    },
+    /** tab hidden or window left: fade out, then stop the audio clock */
+    suspend() {
+      if (!ctx) return;
+      asleep = true;
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.025);
+      setTimeout(() => { if (asleep && ctx?.state === 'running') ctx.suspend(); }, 110);
+    },
+    resume() {
+      if (!ctx || document.hidden) return;
+      if (ctx.state !== 'running') ctx.resume()?.catch(() => {}); // iOS also reports 'interrupted'
+      if (asleep) { asleep = false; master.gain.setTargetAtTime(AUDIO.master, ctx.currentTime, 0.08); }
+    },
     close() { ctx?.close(); ctx = null; },
   };
   return core;
 }
 
 export function createSfx(core) {
-  const buffers = new Map(), last = new Map();
-  let engine = null;
+  const bank = new Map(), loops = new Map(), lastPlay = new Map(), lastVariant = new Map(), overridden = new Set();
+  const voices = [];
+  const maxVoices = core.lite ? 20 : 28;
+  let ambientBus = null, ready = false, listener = { x: 0, z: 0, yaw: 0 };
 
-  function env(peak, attack, decay, when) {
-    const g = core.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, when);
-    g.gain.linearRampToValueAtTime(peak, when + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + attack + decay);
-    g.connect(out);
-    return g;
+  function toBuffer(data) {
+    const b = core.ctx.createBuffer(1, data.length, SR);
+    b.getChannelData(0).set(data);
+    return b;
   }
-  let out = null;
-  /** filtered noise burst with a cutoff sweep */
-  function burst({ type = 'lowpass', from, to = from, q = 0.7, peak, attack = 0.003, decay, delay = 0, rate = 1 }) {
-    const t = core.ctx.currentTime + delay, src = core.ctx.createBufferSource(), f = core.ctx.createBiquadFilter();
-    src.buffer = core.noise; src.loop = true; src.playbackRate.value = rate;
-    f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + attack + decay);
-    src.connect(f); f.connect(env(peak, attack, decay, t));
-    src.start(t, Math.random()); src.stop(t + attack + decay + 0.05);
+  function variants(name) {
+    let list = bank.get(name);
+    if (!list) bank.set(name, list = []);
+    return list;
   }
-  /** pitched body with a glide */
-  function tone({ wave = 'sine', from, to = from, peak, attack = 0.004, decay, delay = 0, cutoff }) {
-    const t = core.ctx.currentTime + delay, o = core.ctx.createOscillator();
-    o.type = wave; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + attack + decay);
-    let node = o;
-    if (cutoff) { const f = core.ctx.createBiquadFilter(); f.frequency.value = cutoff; o.connect(f); node = f; }
-    node.connect(env(peak, attack, decay, t));
-    o.start(t); o.stop(t + attack + decay + 0.05);
+  function renderOne(name, i) {
+    if (overridden.has(name)) return;
+    const list = variants(name);
+    list[i] ??= toBuffer(renderCue(name, i)); // only if asked for before the worker delivered it
   }
 
-  const synth = {
-    turbo() { burst({ type: 'bandpass', from: 300, to: 2600, q: 1.8, peak: 0.45, attack: 0.18, decay: 0.7 }); tone({ wave: 'sawtooth', from: 60, to: 150, cutoff: 600, peak: 0.3, attack: 0.1, decay: 0.6 }); },
-    thud() { tone({ from: 85, to: 32, peak: 0.8, decay: 0.24 }); burst({ from: 700, to: 90, peak: 0.45, decay: 0.2 }); },
-    crunch() { burst({ type: 'bandpass', from: 1500, to: 350, q: 1.2, peak: 0.6, decay: 0.22 }); for (let i = 0; i < 4; i++) burst({ type: 'bandpass', from: 900 + i * 420, q: 6, peak: 0.25, delay: i * 0.035, decay: 0.05 }); },
-    clank() { burst({ type: 'bandpass', from: 1500 + Math.random() * 500, q: 9, peak: 0.3, decay: 0.035 }); tone({ from: 92, to: 60, peak: 0.16, decay: 0.05 }); },
-    shot() { burst({ from: 5200, to: 300, peak: 0.55, decay: 0.16 }); tone({ from: 150, to: 42, peak: 0.75, decay: 0.22 }); burst({ from: 900, to: 120, peak: 0.22, attack: 0.04, decay: 0.55 }); },
-    burst() { burst({ type: 'bandpass', from: 2600, to: 900, q: 1.4, peak: 0.3, decay: 0.07 }); tone({ wave: 'triangle', from: 260, to: 110, peak: 0.18, decay: 0.07 }); },
-    shell() { burst({ from: 2400, to: 160, peak: 0.55, decay: 0.3 }); tone({ from: 95, to: 30, peak: 0.8, decay: 0.45 }); },
-    rocket() { burst({ type: 'bandpass', from: 500, to: 3200, q: 2.2, peak: 0.4, attack: 0.07, decay: 0.5 }); burst({ from: 700, to: 200, peak: 0.2, decay: 0.35 }); },
-    explosion() { burst({ from: 3800, to: 90, peak: 0.7, decay: 0.7 }); burst({ type: 'highpass', from: 1800, to: 600, peak: 0.2, decay: 0.22 }); tone({ from: 80, to: 26, peak: 0.85, decay: 0.75 }); },
-    bigExplosion() { burst({ from: 2600, to: 50, peak: 0.9, decay: 1.9, rate: 0.7 }); tone({ from: 62, to: 20, peak: 1, decay: 1.7 }); burst({ from: 1200, to: 100, peak: 0.45, delay: 0.25, decay: 1.1 }); },
-    coin(k = 1) { tone({ wave: 'triangle', from: 1320 * k, peak: 0.2, decay: 0.12 }); tone({ wave: 'triangle', from: 1976 * k, peak: 0.2, delay: 0.07, decay: 0.28 }); tone({ from: 3952 * k, peak: 0.04, delay: 0.07, decay: 0.2 }); }, // pitch climbs with a pickup streak
-    charge() { tone({ wave: 'sawtooth', from: 110, to: 440, cutoff: 1200, peak: 0.14, attack: 0.3, decay: 0.2 }); },
-    alert() { tone({ wave: 'square', from: 720, to: 960, cutoff: 2400, peak: 0.1, decay: 0.07 }); tone({ wave: 'square', from: 1080, cutoff: 2400, peak: 0.1, delay: 0.08, decay: 0.09 }); },
-    beat() { tone({ from: 70, to: 45, peak: 0.55, decay: 0.12 }); tone({ from: 62, to: 40, peak: 0.4, delay: 0.17, decay: 0.14 }); },
-    ready() { [523, 784, 1047].forEach((f, i) => tone({ wave: 'sine', from: f, peak: 0.16, delay: i * 0.07, decay: 0.35 })); },
-    bank() { [660, 880, 1320].forEach((f, i) => tone({ wave: 'triangle', from: f, peak: 0.2, delay: i * 0.085, decay: 0.3 })); },
-    buy() { synth.bank(); burst({ type: 'bandpass', from: 4000, q: 3, peak: 0.15, decay: 0.09 }); },
-    hit() { burst({ type: 'bandpass', from: 2300, to: 1500, q: 6, peak: 0.45, decay: 0.09 }); tone({ wave: 'square', from: 340, to: 180, cutoff: 1400, peak: 0.14, decay: 0.12 }); tone({ from: 1130, to: 1090, peak: 0.07, decay: 0.2 }); },
-    hurt() { tone({ wave: 'sawtooth', from: 130, to: 55, cutoff: 700, peak: 0.35, decay: 0.2 }); burst({ type: 'bandpass', from: 800, q: 2, peak: 0.25, decay: 0.12 }); },
-    click() { burst({ type: 'bandpass', from: 3200, q: 4, peak: 0.25, decay: 0.035 }); tone({ wave: 'triangle', from: 520, to: 380, peak: 0.12, decay: 0.05 }); },
-    gate() {
-      burst({ type: 'bandpass', from: 190, to: 120, q: 3, peak: 0.55, attack: 0.15, decay: 0.95, rate: 0.5 });
-      tone({ wave: 'sawtooth', from: 48, to: 62, cutoff: 260, peak: 0.25, attack: 0.1, decay: 0.85 });
-      for (let i = 0; i < 6; i++) burst({ type: 'bandpass', from: 900 + i * 60, q: 8, peak: 0.12, delay: 0.1 + i * 0.13, decay: 0.04 });
-    },
-    warning() { for (let i = 0; i < 3; i++) tone({ wave: 'sawtooth', from: 520, to: 400, cutoff: 1500, peak: 0.16, delay: i * 0.18, decay: 0.13 }); },
-  };
-
+  /** one buffer arrived (from the worker or the fallback): keep it unless a file or an earlier render owns the slot */
+  function store(name, i, data) {
+    if (!core.ctx || overridden.has(name)) return;
+    variants(name)[i] ??= toBuffer(data);
+  }
   async function loadFiles() {
-    for (const [name, url] of Object.entries(SFX_FILES)) {
-      try { buffers.set(name, await core.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer())); } catch { /* keep synth */ }
+    const files = { ...SFX_FILES };
+    try {
+      const r = await fetch(`${ASSETS}manifest.json`, { cache: 'no-cache' });
+      if (r.ok) Object.assign(files, await r.json());
+    } catch { /* no manifest: synth only */ }
+    for (const [name, value] of Object.entries(files)) {
+      if (!CUES[name] && !LOOPS[name]) { if (name !== 'music') console.info(`[ses] assets/sfx: bilinmeyen ad "${name}"`); continue; }
+      const decoded = [];
+      for (const file of [].concat(value)) {
+        try {
+          const res = await fetch(/^(\.|\/|https?:)/.test(file) ? file : ASSETS + file);
+          if (res.ok) decoded.push(await core.ctx.decodeAudioData(await res.arrayBuffer()));
+        } catch { /* keep the synth */ }
+      }
+      if (!decoded.length) continue;
+      overridden.add(name);
+      bank.set(name, decoded);
+      const l = loops.get(name);
+      if (l) { l.src.stop(); loops.delete(name); }
     }
   }
 
-  return {
+  function drop(v) {
+    const i = voices.indexOf(v);
+    if (i >= 0) voices.splice(i, 1);
+  }
+  function stopVoice(v) {
+    drop(v);
+    const t = core.ctx.currentTime;
+    v.gain.gain.setTargetAtTime(0, t, 0.012);
+    v.src.stop(t + 0.07);
+  }
+
+  function makeLoop(name) {
+    const ctx = core.ctx;
+    const list = variants(name);
+    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    src.buffer = list[0]; src.loop = true;
+    filter.type = 'lowpass'; filter.frequency.value = 14000; filter.Q.value = 0.5;
+    gain.gain.value = 0;
+    src.connect(filter); filter.connect(gain);
+    const bus = AMBIENT.has(name) ? ambientBus : core.sfxBus;
+    if (pan) { gain.connect(pan); pan.connect(bus); } else gain.connect(bus);
+    src.start(ctx.currentTime, Math.random() * list[0].duration);
+    const l = { src, filter, gain, pan, g: 0, r: 1, p: 0, f: 14000 };
+    loops.set(name, l);
+    return l;
+  }
+
+  const api = {
     played: {}, // counters, handy for testing
+    get ready() { return ready; },
+    get voiceCount() { return voices.length; },
+    get loopLevels() { return Object.fromEntries([...loops].map(([k, l]) => [k, +l.g.toFixed(3)])); },
+
     init() {
       if (!core.ctx) return;
+      ambientBus = core.ctx.createGain();
+      ambientBus.connect(core.sfxBus);
+      // what the player needs first is rendered first
+      const first = ['click', 'select', 'shot', 'hit', 'explosion', 'coin', 'alert_d1', 'saw', 'hurt'];
+      const names = [...first, ...Object.keys(CUES).filter(n => !first.includes(n))];
       loadFiles();
-      // engine loop: filtered noise + two low oscillators
-      const ctx = core.ctx, gain = ctx.createGain(), lp = ctx.createBiquadFilter(), src = ctx.createBufferSource(), nGain = ctx.createGain();
-      gain.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 180; lp.Q.value = 3;
-      src.buffer = core.noise; src.loop = true; nGain.gain.value = 0.9; src.connect(nGain); nGain.connect(lp);
-      const oscs = [['sawtooth', 38, 0.35], ['square', 57, 0.12]].map(([type, f, v]) => {
-        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(lp); o.start(); return { o, f };
-      });
-      lp.connect(gain); gain.connect(core.sfxBus); src.start();
-      engine = { gain, lp, oscs, src };
+      synthesise([
+        ...['engine', 'wind', 'tracks'].map(n => ['loop', n, 0]),
+        ...names.map(n => ['cue', n, 0]),
+        ...Object.keys(LOOPS).filter(n => !['engine', 'wind', 'tracks'].includes(n)).map(n => ['loop', n, 0]),
+        ...names.flatMap(n => Array.from({ length: CUES[n].n - 1 }, (_, i) => ['cue', n, i + 1])),
+      ], m => store(m.name, m.i, m.data), m => overridden.has(m.name) || bank.get(m.name)?.[m.i], () => { ready = true; });
     },
+
+    /** where the ears are: the tank, turned with the camera */
+    listen(x, z, yaw) { listener.x = x; listener.z = z; listener.yaw = yaw; },
+    /** distance -> loudness, dullness and stereo position */
+    place(x, z, reach = 40) {
+      const dx = x - listener.x, dz = z - listener.z, d = Math.hypot(dx, dz);
+      const vol = Math.max(0, Math.min(1, 1.25 - d / reach));
+      const right = dx * Math.cos(listener.yaw) - dz * Math.sin(listener.yaw);
+      return { vol, pan: Math.max(-0.85, Math.min(0.85, right / 20)), lp: d > 14 ? Math.max(1100, 14000 - (d - 14) * 520) : 0 };
+    },
+
+    play(name, volume = 1, pitch = 1, { pan = 0, lp = 0, delay = 0 } = {}) {
+      this.played[name] = (this.played[name] || 0) + 1;
+      const ctx = core.ctx, c = CUES[name];
+      if (!ctx || !c || ctx.state !== 'running' || volume < 0.02) return false;
+      const t = ctx.currentTime + delay;
+      if (t - (lastPlay.get(name) ?? -9) < c.gap) return false;
+      // voice budget: a cue steals from itself first, then from anything less important
+      const same = voices.filter(v => v.name === name);
+      if (same.length >= c.max) stopVoice(same[0]);
+      if (voices.length >= maxVoices) {
+        const weakest = voices.reduce((a, b) => (b.pri < a.pri ? b : a));
+        if (weakest.pri > c.pri) return false;
+        stopVoice(weakest);
+      }
+      let list = bank.get(name);
+      if (!list?.length) { renderOne(name, 0); list = bank.get(name); }
+      const have = list.filter(Boolean);
+      if (!have.length) return false;
+      let i = (Math.random() * have.length) | 0;
+      if (have.length > 1 && i === lastVariant.get(name)) i = (i + 1) % have.length;
+      lastVariant.set(name, i);
+      lastPlay.set(name, t);
+
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = have[i];
+      src.playbackRate.value = pitch * (1 + (Math.random() * 2 - 1) * c.vary);
+      gain.gain.value = c.gain * volume;
+      let node = src;
+      if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; node.connect(f); node = f; }
+      node.connect(gain);
+      let out = gain;
+      if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; gain.connect(p); out = p; }
+      out.connect(core.sfxBus);
+      if (c.rev) { const send = ctx.createGain(); send.gain.value = c.rev; out.connect(send); send.connect(core.reverbIn); }
+      const v = { name, pri: c.pri, src, gain };
+      voices.push(v);
+      src.onended = () => { drop(v); gain.disconnect(); if (out !== gain) out.disconnect(); };
+      src.start(t);
+      if (c.duck) core.duck(c.duck * volume);
+      return true;
+    },
+
+    /** a cue somewhere in the world */
+    at(name, x, z, volume = 1, pitch = 1, reach = 40) {
+      const p = this.place(x, z, reach);
+      return this.play(name, p.vol * volume, pitch, p);
+    },
+
+    /** continuous layer; created the first time it is audible */
+    loop(name, level, rate = 1, pan = 0, lp = 14000) {
+      const ctx = core.ctx;
+      if (!ctx || ctx.state !== 'running' || !ambientBus) return;
+      let l = loops.get(name);
+      if (!l) {
+        if (level < 0.005 || !bank.get(name)?.[0]) return;
+        l = makeLoop(name);
+      }
+      const t = ctx.currentTime;
+      // only touch a parameter when it really moves, so automation lists stay short
+      if (Math.abs(level - l.g) > 0.004 || (level === 0 && l.g !== 0)) { l.g = level; l.gain.gain.setTargetAtTime(level, t, 0.09); }
+      if (Math.abs(rate - l.r) > 0.01) { l.r = rate; l.src.playbackRate.setTargetAtTime(rate, t, 0.12); }
+      if (l.pan && Math.abs(pan - l.p) > 0.03) { l.p = pan; l.pan.pan.setTargetAtTime(pan, t, 0.1); }
+      if (Math.abs(lp - l.f) > l.f * 0.05) { l.f = lp; l.filter.frequency.setTargetAtTime(lp, t, 0.1); }
+    },
+
     /** speedFrac = road speed, load = how hard the engine is working, boost = turbo */
     engine(speedFrac, active, load = 0, boost = false) {
-      if (!engine) return;
-      const t = core.ctx.currentTime, road = Math.max(0, Math.min(1.45, speedFrac));
+      const road = Math.max(0, Math.min(1.45, speedFrac));
       // three gears: revs climb, drop at the change and climb again
       const gear = Math.min(2, Math.floor(road * 3)), revs = road < 0.03 ? 0 : 0.35 + (road * 3 - gear) * 0.45 + gear * 0.1;
       const k = Math.min(1.3, Math.max(revs, load * 0.55) + (boost ? 0.35 : 0));
-      engine.gain.gain.setTargetAtTime(active ? 0.11 + k * 0.13 + load * 0.07 : 0, t, 0.12);
-      engine.lp.frequency.setTargetAtTime(150 + k * 380 + load * 160, t, 0.12);
-      engine.src.playbackRate.setTargetAtTime(0.6 + k * 0.7, t, 0.15);
-      for (const { o, f } of engine.oscs) o.frequency.setTargetAtTime(f * (1 + k * 0.85), t, 0.14);
-    },
-    play(name, volume = 1, pitch = 1) {
-      this.played[name] = (this.played[name] || 0) + 1;
-      if (!core.ctx || core.ctx.state !== 'running' || volume < 0.02) return;
-      const t = core.ctx.currentTime;
-      if (t - (last.get(name) ?? -1) < 0.045) return;
-      last.set(name, t);
-      out = core.ctx.createGain(); out.gain.value = volume; out.connect(core.sfxBus);
-      if (buffers.has(name)) { const s = core.ctx.createBufferSource(); s.buffer = buffers.get(name); s.connect(out); s.start(); }
-      else synth[name]?.(pitch);
+      // deliberately modest: it is the one sound that never stops
+      this.loop('engine', active ? 0.085 + k * 0.085 + load * 0.04 : 0, 0.72 + k * 0.85, 0, 320 + k * 900 + load * 300);
+      this.loop('tracks', active ? Math.min(1, road * 1.4) * 0.085 : 0, 0.65 + road * 0.8);
+      this.loop('boost', active && boost ? 0.12 : 0, 0.9 + road * 0.2);
     },
   };
+  return api;
 }

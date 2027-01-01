@@ -271,3 +271,54 @@ instead of an endless boot screen if the game cannot start.
 
 Known and left as is: world state (coins on the ground, cargo, broken props, boss rest timer) is not saved, so a reload resets it,
 including the boss's 5-minute rest.
+
+## VFX & SFX Touch
+
+### Audio design direction
+
+"Dry metal in a wide, dusty basin." Weapons are a hard transient over a low body; robots speak in short FM chirps; gold and the hangar are the
+only clean, tonal sounds, so rewards stand out. Everything is synthesised in code, offline, into buffers (`cues.js` recipes, `dsp.js` toolkit)
+in a Web Worker after the first tap or key. Nothing makes a sound before that gesture; a hidden tab or unfocused window fades out and suspends.
+
+- **Weapons:** main gun (deeper with each damage level), side pods, casing; robot MG, turtle shell, rocket, twin boss cannon. Impacts differ for
+  robot, dirt, wall, own armour, saw and blast. Lobbed boss rockets whistle for exactly as long as they fall.
+- **Robots:** each type has its own alert and death; idle ones chatter (zone murmur); turtles and the boss stamp; saws whine when near.
+- **Telegraphs:** turtle/rocket charge-up, boss cannon whine, volley klaxon, wake-up roar.
+- **World:** wind, gusts, creaks, a far bird, hangar/terminal hum, radar ping, welding while repairing.
+- **Music** (`music.js`, 76 bpm, D minor): shuffled sections (drone, three themes, plucked walk, bells, rest) with a long quiet rest every 5–7,
+  plus a combat layer, a boss layer, a muffled "next room" tone in menus and a short lament on death.
+- **Mix:** *Efektler* covers effects and ambience, *Müzik* the score (both persist as before). Voices are capped (28, 20 on touch), far sounds are
+  quieter, duller and panned, music dips under big moments, and a soft limiter stops pile-ups from clipping.
+
+### VFX
+
+Pooled sprites and ground quads only (no scene geometry): stretched sparks, colour-changing fire and smoke, muzzle and blast ground light,
+per-type robot break-ups, damage smoke and arcing (you, robots, boss), turbo flame, brake skid, coin twinkle and pickup burst, gold pouring into
+the hangar, upgrade / respawn bursts, boss charge glows and closing rings on rocket targets. Caps are `FX` in `config.js`; the quality ladder's last
+step halves both emission and caps. `director.js` drives most of this by only reading game state.
+
+### Drop-in sounds: `assets/sfx/`
+
+Put a CC0 file in `assets/sfx/` and list it in `assets/sfx/manifest.json`. It replaces the synth for that cue; anything not listed stays synthesised.
+
+```json
+{ "shot": "shot.ogg", "explosion": ["boom1.ogg", "boom2.ogg"], "wind": "wind.ogg", "music": "theme.ogg" }
+```
+
+- The key is the cue name; the value is a file name or a list of variants (one is picked at random). `.ogg`, `.mp3`, `.wav` or anything the browser decodes
+  (Safari needs mp3 / wav / m4a).
+- List only files that exist: a missing one keeps the synth but logs a 404. An unknown name is reported in the console. The shipped manifest is `{}`.
+- `music` replaces the whole score with one seamless loop (combat and boss layers go with it).
+- Record close to full scale; the per-cue mix level still applies. Loops (marked *loop*) must be seamless.
+
+| Group | Cue names |
+|---|---|
+| Player weapons | `shot` `shot_side` `casing` |
+| Enemy weapons | `burst` `shell` `boss_cannon` `rocket` `incoming` `saw` |
+| Impacts | `hit` `hit_dirt` `hit_wall` `armor_hit` `hurt` `explosion_small` `explosion` `barrel` `bigExplosion` |
+| Robots | `alert` `alert_d1` `alert_d2` `alert_d3` `alert_d4` `die_d1` `die_d2` `die_d3` `die_d4` `chirp` `charge_heavy` `charge_rocket` `emerge` `step_d3` |
+| Boss | `step_boss` `boss_wake` `boss_charge` `boss_volley` `warning` `victory` |
+| Tank | `turbo` `turbo_end` `turbo_ready` `brake` `thud` `crunch` `crate` `clank` `beat` `death` `respawn` |
+| Gold, UI | `coin` `coin_big` `coin_drop` `full` `bank` `tick` `repair` `ready` `buy` `click` `select` `pause` `resume` `shop_open` `shop_close` `zone_clear` `gate` |
+| World | `gust` `creak` `bird` `radar` `terminal` |
+| *loop* | `engine` `tracks` `servo` `boost` `skid` `wind` `hum` `fire` `saw_spin` `boss` |

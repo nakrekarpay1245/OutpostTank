@@ -102,7 +102,7 @@ export const UPGRADES = [
 
 export const FX = {
   trailQuads: 3200, trackLife: 26, trackStep: 0.3,
-  particleCap: 520, dustSpeedFrac: 0.4,
+  particleCap: 520, glowCap: 220, sparkCap: 260, starCap: 72, dustSpeedFrac: 0.4,
   damageNumbers: 40, numberMerge: 0.35,  // s: hits on one robot inside this window add up
   healthBars: 10,             // damaged robots that can show a bar at once
   hitStop: 0.055, hitStopScale: 0.15,     // micro freeze on a kill
@@ -114,4 +114,4 @@ export const FX = {
 export const LIGHT = { shadowBox: 55, shadowMap: 2048, sunOffset: [-22, 34, -12], sunIntensity: 2.3, hemiIntensity: 1.05, fog: ['#C4B49C', 55, 150] };
 export const DEGRADE = { interval: 2, minFps: 30, shadowMapLow: 1024, pixelRatioLow: 1.4, warmup: 4 };
 
-export const AUDIO = { sfx: 0.8, music: 0.8, musicRatio: 0.25, bpm: 90 };
+export const AUDIO = { sfx: 0.8, music: 0.8, master: 1.15, musicRatio: 0.45, bpm: 76 };

@@ -38,7 +38,7 @@ export function createBoss(scene, state) {
       // shooting it from outside the crater still wakes it, as long as you are within its chase limit
       const p = game.player.pos;
       if (Math.hypot(p.x - home.x, p.z - home.z) <= R + BOSS.chasePad) {
-        if (this.state === 'idle' && this.hp > 0) { game.sfx('warning'); game.toast('Krater muhafızı uyandı!', 'danger'); }
+        if (this.state === 'idle' && this.hp > 0) { game.sfx('boss_wake'); game.toast('Krater muhafızı uyandı!', 'danger'); }
         this.state = 'aggro';
       }
     },
@@ -71,7 +71,7 @@ export function createBoss(scene, state) {
         this.waiting = this.quiet <= 0 && player.alive && Math.hypot(player.pos.x - home.x, player.pos.z - home.z) < R + BOSS.spawnClear;
         if (this.quiet <= 0 && !this.waiting) {
           this.spawn(); this.rise = BOSS.rise; model.position.y = -3.6;
-          game.sfx('warning'); game.toast('Krater muhafızı geri döndü', 'danger');
+          game.toast('Krater muhafızı geri döndü', 'danger'); /* its roar: director.js, as it digs out */
         }
         return;
       }
@@ -91,7 +91,7 @@ export function createBoss(scene, state) {
       if (this.state === 'aggro' && (!player.alive || fromHome > R + BOSS.chasePad)) this.state = 'return';
 
       // wake-up and retreat are announced once, on the change
-      if (this.state === 'aggro' && was === 'idle') { game.sfx('warning'); game.toast('Krater muhafızı uyandı!', 'danger'); fx.shake = Math.max(fx.shake, 0.5); }
+      if (this.state === 'aggro' && was === 'idle') { game.sfx('boss_wake'); game.toast('Krater muhafızı uyandı!', 'danger'); fx.shake = Math.max(fx.shake, 0.5); }
       if (this.state === 'return' && was === 'aggro' && player.alive) game.toast('Muhafız geri çekiliyor — merkezde zırhı yenilenir');
 
       let goalX = this.pos.x, goalZ = this.pos.z, speed = 0;
@@ -121,7 +121,7 @@ export function createBoss(scene, state) {
         this.yaw = wrap(this.yaw + clamp(diff, -BOSS.turnRate * dt, BOSS.turnRate * dt));
         if (speed > 0 && Math.cos(diff) > 0.4) { this.pos.x -= Math.sin(this.yaw) * speed * dt; this.pos.z -= Math.cos(this.yaw) * speed * dt; }
       }
-      world.resolve(this.pos, this.radius, c => { world.breakFence(c); fx.impact(this.pos.x, 1, this.pos.z, 30, true); game.sfx('hit'); });
+      world.resolve(this.pos, this.radius, c => { world.breakFence(c); fx.impact(this.pos.x, 1, this.pos.z, 30, true); game.sfxAt('crunch', this.pos.x, this.pos.z); });
       const hx = this.pos.x - home.x, hz = this.pos.z - home.z, hd = Math.hypot(hx, hz), limit = R + BOSS.chasePad;
       if (hd > limit) { this.pos.x = home.x + hx / hd * limit; this.pos.z = home.z + hz / hd * limit; }
       if (player.alive) { // solid against the player
@@ -161,7 +161,7 @@ export function createBoss(scene, state) {
             const k = i === 1 ? delay * 0.45 : i === 2 ? delay * 0.8 : i > 2 ? delay * 0.5 : 0;
             combat.lob(this.pos.x, 3.2, this.pos.z, player.pos.x + vx * k + Math.cos(a) * r, player.pos.z + vz * k + Math.sin(a) * r, delay, BOSS.volleyDamage, BOSS.volleyRadius);
           }
-          game.sfx('warning'); game.sfx('rocket');
+          game.sfx('boss_volley');
         }
       } else { this.cannonTimer = Math.max(this.cannonTimer, 0.8); this.volleyTimer = Math.max(this.volleyTimer, 3); }
 

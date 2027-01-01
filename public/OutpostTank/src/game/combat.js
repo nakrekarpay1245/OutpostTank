@@ -11,6 +11,7 @@ const SHOT = {
   boss: { color: [1, 0.3, 0.15], w: 0.75, len: 3, core: [0.32, 0.9], flash: 1.7, puff: 0.06 },
 };
 const POOL = 96;
+const CUE = { player: 'shot', burst: 'burst', heavy: 'shell', rocket: 'rocket', boss: 'boss_cannon' };
 
 export function createCombat(scene, game) {
   const shots = Array.from({ length: POOL }, () => ({ on: false }));
@@ -47,7 +48,7 @@ export function createCombat(scene, game) {
     s.on = true; s.style = SHOT[o.kind]; s.ox = o.fromX; s.oz = o.fromZ; s.px = o.fromX; s.pz = o.fromZ; s.puffT = 0; s.age = 0;
     s.vx = -Math.sin(o.yaw) * o.speed; s.vz = -Math.cos(o.yaw) * o.speed;
     game.fx.muzzle(o.x, o.y, o.z, o.yaw, s.style.flash);
-    if (!o.silent) game.sfxAt(o.kind === 'player' ? 'shot' : o.kind === 'burst' ? 'burst' : o.kind === 'rocket' ? 'rocket' : 'shell', o.x, o.z);
+    if (!o.silent) game.sfxAt(CUE[o.kind], o.x, o.z, o.kind === 'player' ? 1 - game.state.levels.damage * 0.028 : 1); // bigger rounds sound deeper
   };
 
   combat.lob = (x, y, z, tx, tz, time, damage, radius) => {
@@ -55,6 +56,7 @@ export function createCombat(scene, game) {
     if (!l) return;
     Object.assign(l, { on: true, x0: x, y0: y, z0: z, tx, tz, t: 0, time, damage, radius, puffT: 0, x, y, z });
     game.fx.warning(tx, tz, radius, time);
+    game.sfxAt('incoming', tx, tz, 1.25 / time); // the whistle lasts as long as the fall
   };
 
   combat.damagePlayer = (dmg, sx, sz) => {
@@ -79,10 +81,10 @@ export function createCombat(scene, game) {
     if (d.hp > 0) return;
     game.world.setDestroyed(d);
     if (d.type === 'crate') {
-      game.fx.deathPop(d.x, d.z, 0.6); game.sfxAt('hit', d.x, d.z);
+      game.fx.deathPop(d.x, d.z, 0.6); game.fx.splinters(d.x, d.z); game.sfxAt('crate', d.x, d.z);
       game.economy.drop(d.x, d.z, ECONOMY.crateReward);
     } else {
-      game.fx.explosion(d.x, 0.8, d.z, 1.5); game.sfxAt('explosion', d.x, d.z);
+      game.fx.explosion(d.x, 0.8, d.z, 1.5); game.sfxAt('barrel', d.x, d.z);
       for (let i = 0; i < 8; i++) game.fx.fire(d.x + Math.random() * 2 - 1, 0.8 + Math.random(), d.z + Math.random() * 2 - 1, 2);
       game.economy.drop(d.x, d.z, ECONOMY.barrelReward);
       combat.splash(d.x, d.z, ECONOMY.barrelRadius, ECONOMY.barrelDamage, null);
@@ -140,6 +142,8 @@ export function createCombat(scene, game) {
       game.fx.muzzle(px + rx * x * sign - Math.sin(a) * 1.1, 1.65, pz + rz * x * sign - Math.cos(a) * 1.1, a, 0.45);
     }
     game.fx.casing(px - fx * 0.3 + rx * 0.9, 1.9, pz - fz * 0.3 + rz * 0.9, yaw);
+    if (s.sidePairs) game.sfx('shot_side');
+    game.sfx('casing', 1, 1, 0.3);
     game.haptic(12);
     barrelIndex = s.twin ? 1 - barrelIndex : 0;
     tank.kick(barrelIndex);
@@ -181,8 +185,8 @@ export function createCombat(scene, game) {
   function endShot(s, x, z, ground) {
     s.on = false;
     const heavy = s.kind === 'heavy' || s.kind === 'boss';
-    game.fx.impact(x, ground ? 0.25 : s.y, z, s.damage, ground);
-    if (heavy || s.kind === 'rocket') { game.fx.shockwave(x, z, s.splash); if (heavy) game.sfxAt('explosion', x, z); }
+    game.fx.impact(x, ground ? 0.25 : s.y, z, s.damage, ground, -s.vx / s.speed, -s.vz / s.speed);
+    if (heavy || s.kind === 'rocket') { game.fx.shockwave(x, z, s.splash); game.sfxAt('explosion_small', x, z); }
   }
 
   function stepShot(s, dt) {
@@ -211,11 +215,12 @@ export function createCombat(scene, game) {
       }
     } else {
       const p = game.player;
-      if (p.alive && segDist(p.pos.x, p.pos.z, ax, az, nx, nz) < PLAYER.hitRadius) { endShot(s, nx, nz, false); game.sfxAt('hit', nx, nz); combat.damagePlayer(s.damage, s.ox, s.oz); return; }
+      if (p.alive && segDist(p.pos.x, p.pos.z, ax, az, nx, nz) < PLAYER.hitRadius) { endShot(s, nx, nz, false); game.sfxAt('armor_hit', nx, nz); game.fx.armorHit(p.pos.x - s.vx / s.speed * 1.4, 1.5, p.pos.z - s.vz / s.speed * 1.4, -s.vx / s.speed, -s.vz / s.speed); combat.damagePlayer(s.damage, s.ox, s.oz); return; }
     }
-    if (!game.world.lineOfSight(ax, az, nx, nz)) { endShot(s, ax, az, false); return; }
+    if (!game.world.lineOfSight(ax, az, nx, nz)) { endShot(s, ax, az, false); game.sfxAt('hit_wall', ax, az); return; }
     if (reached) {
       endShot(s, nx, nz, true);
+      if (!s.splash || s.owner === 'player') game.sfxAt('hit_dirt', nx, nz);
       if (s.owner === 'enemy' && s.splash && game.player.alive && Math.hypot(game.player.pos.x - nx, game.player.pos.z - nz) < s.splash + 1) combat.damagePlayer(s.damage * 0.5, nx, nz);
     }
   }
