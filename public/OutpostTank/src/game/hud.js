@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FX, PLAYER } from './config.js';
 import { icon } from './icons.js';
-import { createWriter, replay } from './dom.js';
+import { createWriter, replay, roll } from './dom.js';
 import { dashMarkup, createDash } from './dash.js';
 import { shopMarkup, createShop } from './shop.js';
 import { menuMarkup, createMenu } from './menu.js';
@@ -19,7 +19,7 @@ const markup = touch => `
   <div class="fk-bank">${icon('coin')}<div><small>Kasa</small><b>0</b></div></div>
   <button class="fk-menu-btn" data-act="settings" aria-label="Mola ve ayarlar">${icon('pause')}</button>
   <div class="fk-top">
-    <div class="fk-boss" hidden><div class="fk-boss-head"><span>${icon('warn')}Krater Muhafızı</span><b></b></div><div class="fk-boss-bar"><i></i></div></div>
+    <div class="fk-boss" hidden><div class="fk-boss-head"><span>${icon('warn')}Krater Muhafızı</span><b></b></div><div class="fk-boss-bar"><u></u><i></i></div></div>
     <div class="fk-zone" hidden>${Object.entries({ robot: 'robot', hangar: 'hangar', clock: 'clock', wrench: 'wrench', warn: 'warn' }).map(([k, n]) => icon(n, `z-${k}`)).join('')}<span></span><b></b><em></em></div>
     <div class="fk-toast" role="status" hidden><i></i><span></span></div>
   </div>
@@ -43,7 +43,7 @@ export function createHud(root, { state, touch, actions, zones, terminal }) {
   const el = {
     layer: $('.fk-layer'), flash: $('.fk-flash'), fade: $('.fk-fade'),
     bank: $('.fk-bank'), balance: $('.fk-bank b'),
-    boss: $('.fk-boss'), bossText: $('.fk-boss-head b'), bossBar: $('.fk-boss-bar i'),
+    boss: $('.fk-boss'), bossText: $('.fk-boss-head b'), bossBar: $('.fk-boss-bar i'), bossGhost: $('.fk-boss-bar u'),
     zone: $('.fk-zone'), zoneTitle: $('.fk-zone > span'), zoneNote: $('.fk-zone > b'), zonePips: $('.fk-zone > em'),
     toast: $('.fk-toast'), toastIcon: $('.fk-toast i'), toastText: $('.fk-toast span'),
     guide: $('.fk-guide'), guideStep: $('.fk-guide-step'), guideTitle: $('.fk-guide strong'), guideNote: $('.fk-guide small'),
@@ -169,13 +169,14 @@ export function createHud(root, { state, touch, actions, zones, terminal }) {
       el.lost.parentElement.classList.toggle('none', !lost);
       el.dead.hidden = false;
     },
-    hideDeath() { el.dead.hidden = true; replay(el.fade, 'go'); /* fade in from black at the hangar */ },
+    hideDeath() { el.dead.hidden = true; el.fade.style.opacity = ''; replay(el.fade, 'go'); /* fade in from black at the hangar */ },
+    /** fade in from black (first frame of a session) */
+    reveal() { replay(el.fade, 'go'); },
     toast(text, kind = '') {
       el.toastText.textContent = text;
       el.toastIcon.innerHTML = icon(TOAST_ICON[kind] ?? 'clock');
       el.toast.className = `fk-toast ${kind}`;
       el.toast.hidden = false;
-      el.toast.style.opacity = '';
       replay(el.toast, 'in');
       toastTime = TOAST_TIME;
     },
@@ -194,17 +195,18 @@ export function createHud(root, { state, touch, actions, zones, terminal }) {
 
       // the bank counter rolls up to the new total and pulses when gold arrives
       if (state.balance > shown && shown === Math.round(shown)) replay(el.bank, 'gain');
-      shown = state.balance < shown ? state.balance : Math.min(state.balance, shown + Math.max(dt * 20, (state.balance - shown) * dt * 6));
+      shown = roll(shown, state.balance, dt);
       w.text(el.balance, String(Math.floor(shown)));
 
       const hint = guide.read(player.pos);
-      w.show(el.guide, hint && player.alive && !boss);
+      // the armour alarm takes this corner on touch, and outranks the tutorial everywhere
+      w.show(el.guide, hint && player.alive && !boss && player.hp >= player.stats.maxHp * 0.3);
       if (hint) {
         w.text(el.guideStep, `${hint.step}/3`);
         w.text(el.guideTitle, hint.title);
         w.text(el.guideNote, hint.note);
       }
-      view.goal = hint?.goal ?? null;
+      view.goal = !boss ? hint?.goal ?? null : null; // no tutorial arrow in the middle of a boss fight
       dash.update(dt, view);
 
       w.show(el.prompt, prompt); if (prompt) w.text(el.promptText, prompt);
@@ -218,15 +220,18 @@ export function createHud(root, { state, touch, actions, zones, terminal }) {
       w.show(el.boss, boss);
       if (boss) {
         w.text(el.bossText, `${Math.ceil(boss.hp)} / ${boss.maxHp}`);
-        w.style(el.bossBar, 'transform', `scaleX(${Math.max(0, boss.hp / boss.maxHp).toFixed(3)})`);
+        const share = `scaleX(${Math.max(0, boss.hp / boss.maxHp).toFixed(3)})`;
+        w.style(el.bossBar, 'transform', share); w.style(el.bossGhost, 'transform', share); // the ghost trails by CSS
       }
       if (!el.dead.hidden) {
         w.text(el.seconds, `${Math.max(1, Math.ceil(view.respawn * PLAYER.deathDelay))} sn`);
         w.style(el.count, 'transform', `scaleX(${view.respawn.toFixed(2)})`);
+        // dip to black before the jump home, so the cut never shows
+        const left = view.respawn * PLAYER.deathDelay;
+        el.fade.style.opacity = state.paused ? 0 : Math.max(0, Math.min(1, 1 - left / PLAYER.deathFade)).toFixed(2);
       }
       if (toastTime > 0) {
-        if ((toastTime -= dt) <= 0) el.toast.hidden = true;
-        else if (toastTime < 0.3) el.toast.style.opacity = (toastTime / 0.3).toFixed(2);
+        if ((toastTime -= dt) <= 0) el.toast.hidden = true; // the exit fade is CSS, like every other plate
       }
       if (flash > 0 || el.flash.style.opacity > 0) { flash = Math.max(0, flash - dt * 2.2); el.flash.style.opacity = flash.toFixed(2); }
 

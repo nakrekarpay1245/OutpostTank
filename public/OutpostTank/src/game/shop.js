@@ -5,7 +5,7 @@ import { MAX_LEVEL, costOf, statsFor, effectText } from './upgrades.js';
 import { PART_NAMES } from './tankkit.js';
 import { createPreview } from './preview.js';
 import { icon } from './icons.js';
-import { replay, decimal } from './dom.js';
+import { replay, decimal, roll } from './dom.js';
 
 const salvo = s => s.damage * s.barrelShare * (s.twin ? 2 : 1);
 
@@ -60,12 +60,12 @@ export function createShop(root, { state, touch }) {
   };
   const preview = createPreview();
   el.stage.prepend(preview.canvas);
-  let selected = UPGRADES[0].id;
+  let selected = UPGRADES[0].id, wallet = 0;
 
   function render() {
     const u = UPGRADES.find(x => x.id === selected);
     const level = state.levels[u.id], cost = costOf(u.id, level), maxed = cost == null;
-    el.wallet.textContent = state.balance;
+    el.wallet.textContent = Math.round(wallet);
     el.name.textContent = u.name;
     el.level.textContent = maxed ? `Seviye ${level} · azami` : `Seviye ${level} → ${level + 1}`;
     el.pips.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => `<i class="${i < level ? 'on' : i === level ? 'next' : ''}"></i>`).join('');
@@ -108,6 +108,7 @@ export function createShop(root, { state, touch }) {
     open() {
       box.hidden = false;
       el.stamp.classList.remove('go');
+      wallet = state.balance;
       render();
       if (!touch) el.tiles.find(t => t.dataset.pick === selected).focus({ preventScroll: true });
     },
@@ -122,7 +123,10 @@ export function createShop(root, { state, touch }) {
       // the button may have just become disabled: keep keyboard focus inside the dialog
       if (!touch && el.buy.disabled) el.tiles.find(t => t.dataset.pick === id).focus({ preventScroll: true });
     },
-    render: dt => preview.render(dt),
+    render: dt => {
+      if (wallet !== state.balance) { wallet = roll(wallet, state.balance, dt); el.wallet.textContent = Math.round(wallet); }
+      preview.render(dt);
+    },
     dispose() { window.removeEventListener('keydown', onKey); preview.dispose(); },
   };
 }

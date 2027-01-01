@@ -38,7 +38,7 @@ export function createBoss(scene, state) {
       // shooting it from outside the crater still wakes it, as long as you are within its chase limit
       const p = game.player.pos;
       if (Math.hypot(p.x - home.x, p.z - home.z) <= R + BOSS.chasePad) {
-        if (this.state === 'idle' && this.hp > 0) { game.sfx('boss_wake'); game.toast('Krater muhafızı uyandı!', 'danger'); }
+        if (this.state === 'idle' && this.hp > 0) { game.sfx('boss_wake'); game.toast('Krater Muhafızı uyandı', 'danger'); }
         this.state = 'aggro';
       }
     },
@@ -71,7 +71,7 @@ export function createBoss(scene, state) {
         this.waiting = this.quiet <= 0 && player.alive && Math.hypot(player.pos.x - home.x, player.pos.z - home.z) < R + BOSS.spawnClear;
         if (this.quiet <= 0 && !this.waiting) {
           this.spawn(); this.rise = BOSS.rise; model.position.y = -3.6;
-          game.toast('Krater muhafızı geri döndü', 'danger'); /* its roar: director.js, as it digs out */
+          game.toast('Krater Muhafızı geri döndü', 'danger'); /* its roar: director.js, as it digs out */
         }
         return;
       }
@@ -91,8 +91,8 @@ export function createBoss(scene, state) {
       if (this.state === 'aggro' && (!player.alive || fromHome > R + BOSS.chasePad)) this.state = 'return';
 
       // wake-up and retreat are announced once, on the change
-      if (this.state === 'aggro' && was === 'idle') { game.sfx('boss_wake'); game.toast('Krater muhafızı uyandı!', 'danger'); fx.shake = Math.max(fx.shake, 0.5); }
-      if (this.state === 'return' && was === 'aggro' && player.alive) game.toast('Muhafız geri çekiliyor — merkezde zırhı yenilenir');
+      if (this.state === 'aggro' && was === 'idle') { game.sfx('boss_wake'); game.toast('Krater Muhafızı uyandı', 'danger'); fx.shake = Math.max(fx.shake, 0.5); }
+      if (this.state === 'return' && was === 'aggro' && player.alive) game.toast('Krater Muhafızı geri çekiliyor — zırhı merkezde yenilenir');
 
       let goalX = this.pos.x, goalZ = this.pos.z, speed = 0;
       if (this.state === 'aggro') {
@@ -153,7 +153,7 @@ export function createBoss(scene, state) {
         if (this.volleyTimer <= 0) {
           this.volleyTimer = BOSS.volleyInterval;
           const count = BOSS.volleyPhases.find(ph => this.hp / this.maxHp > ph.above)?.count ?? BOSS.volleyPhases.at(-1).count;
-          if (count > this.salvo) game.toast('Muhafız ateş gücünü artırdı!', 'danger');
+          if (count > this.salvo) game.toast('Krater Muhafızı ateşini artırdı', 'danger');
           this.salvo = count;
           for (let i = 0; i < count; i++) {
             // rocket 0 punishes standing still, 1 and 2 cut off the escape route, the rest scatter

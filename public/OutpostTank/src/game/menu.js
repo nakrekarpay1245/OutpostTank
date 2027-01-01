@@ -58,7 +58,7 @@ export function menuMarkup(touch) {
       <ol>
         <li>${icon('robot')}<b>Avla</b><span>Robot kamplarına sür. Halkaya giren hedefe top kendisi ateş eder.</span></li>
         <li>${icon('hangar')}<b>Kasaya getir</b><span>Altını topla, hangarda dur. Ölürsen yalnızca yükteki altın gider.</span></li>
-        <li>${icon('wrench')}<b>Güçlen</b><span>Hangar yanındaki terminalden parça tak. Sonra kraterdeki devi devir.</span></li>
+        <li>${icon('wrench')}<b>Güçlen</b><span>Hangar yanındaki terminalden parça tak. Sonra Krater Muhafızı’nı devir.</span></li>
       </ol>
       <div class="fk-help">${controlsHelp(touch)}</div>
       <footer><button class="fk-cta" data-act="briefDone">Yola çık</button></footer>

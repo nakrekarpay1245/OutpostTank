@@ -30,6 +30,7 @@ export class Enemy {
     this.type = type; this.def = ENEMIES[type]; this.zone = zone; this.index = index;
     this.root = new THREE.Group(); this.root.name = `${type}_${index}`;
     this.body = makeModel(type); this.root.add(this.body); scene.add(this.root);
+    this.baseYaw = this.body.rotation.y; this.look = 0;
     this.pos = this.root.position; this.radius = this.def.radius; this.maxHp = this.def.hp;
     this.saw = this.body.getObjectByName('D1_saw');
     this.arm = this.body.getObjectByName(type === 'EN-D1' ? 'D1_arm_saw' : 'D2_gun_arm');
@@ -164,6 +165,10 @@ export class Enemy {
     this.flinch = Math.max(0, this.flinch - dt * 7);
     this.body.position.y = walking ? Math.abs(Math.sin(this.phase)) * 0.07 : Math.sin(game.state.time * 2 + this.index) * 0.012;
     this.body.rotation.z = walking && this.type === 'EN-D1' ? Math.sin(this.phase) * 0.06 : 0;
+    // standing guard, each robot glances about in its own time; it squares up as soon as it moves or fights
+    const look = !walking && this.state === 'idle' ? Math.sin(game.state.time * 0.6 + this.phase * 3) * Math.sin(game.state.time * 0.23 + this.index * 2) * 0.5 : 0;
+    this.look += (look - this.look) * Math.min(1, dt * 6);
+    this.body.rotation.y = this.baseYaw + this.look;
     const f = 1 + this.flinch * 0.09 + charge * 0.07; this.body.scale.set(f, 2 - f, f);
     const chasing = this.state === 'chase';
     if (this.saw) this.saw.rotation.x += dt * (chasing ? 18 : 1);

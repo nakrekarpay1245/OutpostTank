@@ -322,3 +322,17 @@ Put a CC0 file in `assets/sfx/` and list it in `assets/sfx/manifest.json`. It re
 | Gold, UI | `coin` `coin_big` `coin_drop` `full` `bank` `tick` `repair` `ready` `buy` `click` `select` `pause` `resume` `shop_open` `shop_close` `zone_clear` `gate` |
 | World | `gust` `creak` `bird` `radar` `terminal` |
 | *loop* | `engine` `tracks` `servo` `boost` `skid` `wind` `hum` `fire` `saw_spin` `boss` |
+
+## Polish Touch
+
+**Sheen philosophy:** nothing pops, cuts or jumps, and every moment that matters gets one clear beat (sight, sound, words) and then gets out of the way.
+One timing language (`--fast` 160 ms taps and exits, `--med` 240 ms arrivals, `--slow` 700 ms moments, one easing), one counter easing, one timer format, one name for the boss.
+
+- **Transitions:** HUD plates, toasts, prompts and sheets fade and slide both in and out; the boot screen fades; the boss bar fills as it arrives and keeps a damage ghost.
+- **Camera:** opening shot that eases out from the tank (also a small one after respawn); view drifts toward the sleeping boss; holds on it while it blows apart; wheel zoom glides; wider boss framing, wider still on short landscape phones.
+- **Moments:** dip to black before the hangar; boss wake shudder and double ring; hit-stop on the killing blow and slow motion on the final blast; camp toast with its name; one line after the first upgrade naming the next goal; barrel blasts shake by distance.
+- **Readability:** on touch the armour alarm sits under the armour readout; the tutorial card and arrow stand down for boss fights (the card also for critical armour); "Muhafız uykuda" on the approach.
+- **Copy and numbers:** "Krater Muhafızı" everywhere, no exclamation marks in toasts, waits of a minute or more read as `m:ss`, the workshop wallet rolls like the HUD counter.
+- **World life:** idle robots glance around; a parked tank's turret looks about after 5 s with nothing in reach.
+
+Numbers live in `config.js` (`CAMERA`, `FX`, `PLAYER.deathFade`). Gameplay, economy, save format and the audio drop-in convention are unchanged.

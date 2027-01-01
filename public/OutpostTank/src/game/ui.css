@@ -2,6 +2,8 @@
    Everything is scoped under .fk (the boot screen is .boot). No external fonts or images. */
 
 :root {
+  /* one timing language: taps answer fast, plates arrive on --med, moments take --slow */
+  --fast: .16s; --med: .24s; --slow: .7s; --ease: cubic-bezier(.2, .8, .3, 1);
   --ink: #1b1812; --steel: #2e2b20; --steel-hi: #423e2d; --line: #6a6247;
   --bone: #f3e7c6; --sand: #c7b48a; --amber: #ffb62e; --amber-lo: #b97712; --rust: #e0532f; --armor: #a9c05a;
   --font: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif-condensed, system-ui, sans-serif;
@@ -42,7 +44,7 @@
 /* ---------- screen effects ---------- */
 .fk-vignette, .fk-rush, .fk-lowhp, .fk-flash, .fk-fade, .fk-layer { position: absolute; inset: 0; pointer-events: none; }
 .fk-vignette { background: radial-gradient(ellipse 85% 80% at 50% 48%, transparent 58%, #2a170866 100%); }
-.fk-rush { opacity: 0; transition: opacity .25s; background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0 5deg, #fff7dc55 5.4deg, transparent 5.9deg 11deg); -webkit-mask: radial-gradient(ellipse at center, transparent 38%, #000 85%); mask: radial-gradient(ellipse at center, transparent 38%, #000 85%); }
+.fk-rush { opacity: 0; transition: opacity var(--med); background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0 5deg, #fff7dc55 5.4deg, transparent 5.9deg 11deg); -webkit-mask: radial-gradient(ellipse at center, transparent 38%, #000 85%); mask: radial-gradient(ellipse at center, transparent 38%, #000 85%); }
 .fk-rush.on { opacity: 1; }
 .fk-lowhp { opacity: 0; box-shadow: inset 0 0 90px 24px #a4200c; }
 .fk-lowhp.on { animation: fk-pulse 1.05s ease-in-out infinite; }
@@ -114,7 +116,7 @@
 .fk-toast span { padding: 7px 14px; font-size: 14px; font-weight: 700; }
 .fk-toast.success { --tone: #b9d46a; } .fk-toast.amber { --tone: var(--amber); }
 .fk-toast.danger { --tone: #fff; background: #d94a29; color: #fff; }
-.fk-toast.in { animation: fk-drop .25s cubic-bezier(.2, 1.6, .4, 1); }
+.fk-toast.in { animation: fk-drop var(--med) cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes fk-drop { from { opacity: 0; transform: translateY(-12px) scale(.96); } }
 
 /* ---------- objective tracker ---------- */
@@ -176,7 +178,7 @@
 
 /* ---------- overlays ---------- */
 .fk-overlay { position: absolute; inset: 0; z-index: 2; display: flex; overflow: auto; padding: var(--t) var(--r) var(--b) var(--l); background: #17120ac7; touch-action: pan-y; overscroll-behavior: contain; }
-.fk-sheet { --c: 18px; position: relative; margin: auto; padding: 0 20px 18px; background: var(--steel); animation: fk-rise .22s ease-out; }
+.fk-sheet { --c: 18px; position: relative; margin: auto; padding: 0 20px 18px; background: var(--steel); animation: fk-rise var(--med) var(--ease); }
 @keyframes fk-rise { from { opacity: 0; transform: translateY(16px); } }
 .fk-sheet-head { display: flex; align-items: center; gap: 16px; margin: 0 -20px 14px; padding: 16px 20px 12px; background: var(--steel-hi); border-bottom: 5px solid transparent; border-image: repeating-linear-gradient(-45deg, var(--amber) 0 8px, var(--ink) 8px 16px) 5; }
 .fk-sheet-head > div:first-child { flex: 1; min-width: 0; }
@@ -307,7 +309,7 @@
 .fk-count { height: 8px; margin-top: 8px; background: #000; }
 .fk-count i { display: block; height: 100%; background: var(--bone); transform-origin: left; }
 .fk-fade { z-index: 3; background: #17110a; opacity: 0; }
-.fk-fade.go { animation: fk-fade .7s ease-out; }
+.fk-fade.go { animation: fk-fade var(--slow) ease-out; }
 @keyframes fk-fade { from { opacity: 1; } }
 
 /* ---------- touch controls (only built on touch devices) ---------- */
@@ -357,7 +359,8 @@
 .fk-touch .fk-toast span { padding: 5px 10px; font-size: 12px; }
 .fk-touch .fk-toast i { width: 28px; }
 .fk-touch .fk-boss-head { font-size: 11px; letter-spacing: .06em; }
-.fk-touch .fk-alarm { bottom: auto; top: 36%; font-size: 12px; }
+/* under the armour readout it warns about, clear of the fight in the middle of the screen */
+.fk-touch .fk-alarm { left: var(--l); transform: none; bottom: auto; top: calc(var(--t) + 100px); padding: 6px 10px; font-size: 12px; letter-spacing: .06em; }
 .fk-touch .fk-prompt { bottom: calc(var(--b) + 10px); min-height: 60px; padding: 0 20px; font-size: 16px; }
 
 /* ---------- small screens ---------- */
@@ -442,4 +445,43 @@
 /* narrow desktop windows: the centred alarm covered the armour readout, so it sits above the plate instead */
 @media (max-width: 1100px) {
   .fk:not(.fk-touch) .fk-alarm { left: var(--l); transform: none; bottom: calc(var(--b) + 176px); }
+}
+
+/* ---------- arriving and leaving ---------- */
+/* nothing pops: HUD plates, messages and sheets all fade and settle the same way, in and out.
+   (browsers without allow-discrete simply switch them, as before) */
+.fk :is(.fk-zone, .fk-toast, .fk-boss, .fk-guide, .fk-prompt, .fk-alarm, .fk-overlay, .fk-pointer) {
+  transition: opacity var(--med) var(--ease), translate var(--med) var(--ease), display var(--med) allow-discrete, filter var(--fast);
+}
+.fk :is(.fk-zone, .fk-toast, .fk-boss, .fk-guide, .fk-prompt, .fk-alarm, .fk-pointer, .fk-overlay)[hidden] { opacity: 0; pointer-events: none; transition-duration: var(--fast); }
+.fk :is(.fk-zone, .fk-toast, .fk-boss)[hidden] { translate: 0 -8px; }
+.fk .fk-guide[hidden] { translate: -12px 0; }
+.fk :is(.fk-prompt, .fk-alarm)[hidden] { translate: 0 10px; }
+@starting-style {
+  .fk :is(.fk-zone, .fk-toast, .fk-boss, .fk-guide, .fk-prompt, .fk-alarm, .fk-overlay, .fk-pointer) { opacity: 0; }
+  .fk :is(.fk-zone, .fk-boss) { translate: 0 -8px; }
+  .fk .fk-guide { translate: -12px 0; }
+  .fk :is(.fk-prompt, .fk-alarm) { translate: 0 10px; }
+}
+
+/* ---------- boss bar: fills as it arrives, and lost health trails behind ---------- */
+.fk-boss-bar u, .fk-boss-bar i { position: absolute; inset: 0; display: block; transform-origin: left; text-decoration: none; }
+.fk-boss-bar u { background: var(--bone); transition: transform .45s var(--ease) .25s; }
+.fk-boss-bar::after { z-index: 1; }
+.fk-boss-bar { animation: fk-fill var(--slow) var(--ease); }
+@keyframes fk-fill { from { clip-path: inset(0 100% 0 0); } }
+
+/* ---------- touch: a press is answered at once ---------- */
+.fk :is(.fk-cta, .fk-ghost-btn, .fk-tile, .fk-x, .fk-menu-btn, .fk-prompt, .fk-seg button, .fk-mute):not(:disabled):active { scale: .96; }
+
+/* the chamfer clips an outline at the edge: on amber buttons the focus ring is an inset ink frame */
+.fk .fk-cta:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; }
+
+/* ---------- boot ---------- */
+.boot { transition: opacity .35s ease-out; }
+.boot.out { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fk * { translate: none !important; }
+  .fk-boss-bar, .fk-sheet, .fk-toast.in { animation: none; }
 }

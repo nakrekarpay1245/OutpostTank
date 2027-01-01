@@ -16,6 +16,7 @@ import { createHud } from './hud.js';
 import { createAudioCore, createSfx } from './sfx.js';
 import { createMusic } from './music.js';
 import { createDirector } from './director.js';
+import { clock } from './dom.js';
 import { statsFor, buy, totalLevels, affordable } from './upgrades.js';
 import { LAYOUT } from '../map/layout.js';
 
@@ -59,7 +60,7 @@ export function startGame(container) {
   const audio = createAudioCore(state.settings, { lite: touch });
   const sfx = createSfx(audio);
   const music = createMusic(audio);
-  let dead = 0, hitStop = 0, slow = 0, beat = 0;
+  let dead = 0, hitStop = 0, slow = 0, beat = 0, firstFit = false;
 
   const game = {
     state, player, world, fx, trails, zones, boss, scene, camera, renderer,
@@ -89,6 +90,7 @@ export function startGame(container) {
         player.stats.maxHp > before && (player.hv += 1.5);
         player.hp = Math.min(player.stats.maxHp, player.hp + player.stats.maxHp - before);
         boss.rescale();
+        if (totalLevels(state.levels) === 1) firstFit = true;
         sfx.play('buy'); hud.bought(id);
         fx.upgrade(player.pos.x, player.pos.z); // seen as the workshop closes
       },
@@ -136,13 +138,18 @@ export function startGame(container) {
     if (!nearTerminal()) return;
     state.shopOpen = true; controls.clear(); player.stop(); sfx.play('shop_open'); hud.openShop();
   }
-  function closeShop() { state.shopOpen = false; sfx.play('shop_close'); hud.closeShop(); }
+  function closeShop() {
+    state.shopOpen = false; sfx.play('shop_close'); hud.closeShop();
+    // the tutorial ends here: say so, and name what comes next
+    if (firstFit) { firstFit = false; hud.toast('İlk parça takıldı · sıradaki hedef: Krater Muhafızı', 'success'); }
+  }
   function setPaused(p) {
     state.paused = p; controls.clear(); sfx.engine(0, false);
     if (p) hud.openMenu(); else hud.closeMenu();
   }
   /** the first-run briefing holds the game until it is dismissed */
   function endBriefing() {
+    if (!state.settings.briefed) intro = CAMERA.intro; // the opening shot, once: not when re-reading it from the pause menu
     state.settings.briefed = true; state.persist();
     hud.closeBrief(); setPaused(false);
   }
@@ -163,13 +170,13 @@ export function startGame(container) {
   };
   function respawn() {
     player.place(PLAYER.respawn); player.hp = player.stats.maxHp; player.alive = true; player.drop(); trails.lift('pl0'); trails.lift('pl1');
-    slow = 0; hud.hideDeath(); snapCamera();
+    slow = 0; hud.hideDeath(); snapCamera(); intro = CAMERA.respawnIntro;
     fx.respawn(player.pos.x, player.pos.z); sfx.play('respawn');
   }
   game.onUnitHit = (u, dmg) => { hud.damage(u, dmg); hud.tick(u); };
   game.onAlert = e => { hud.alert(e); game.sfxAt(`alert_${e.type.slice(3).toLowerCase()}`, e.pos.x, e.pos.z); };
   game.onUnitKilled = u => {
-    if (u.isBoss) { u.die(game); return; }
+    if (u.isBoss) { u.die(game); hitStop = FX.bossHitStop; fx.shake = 0.5; game.haptic(60); return; }
     u.die(); zones.onKill(u);
     hitStop = FX.hitStop; fx.shake = Math.max(fx.shake, 0.14);
     fx.wreck(u.pos.x, u.pos.z, u.type === 'EN-D3' ? 1.4 : 1);
@@ -179,7 +186,8 @@ export function startGame(container) {
   };
   game.onBossDead = (x, z) => {
     economy.drop(x, z, BOSS.dropGold, BOSS.dropPieces, BOSS.coinLife);
-    hud.toast(`Muhafız yok edildi! Kasaya +${BOSS.bankedBonus}`, 'amber');
+    hud.toast(`Krater Muhafızı yok edildi · kasaya +${BOSS.bankedBonus}`, 'amber');
+    slow = FX.bossSlow; game.haptic(80);
   };
   game.onCoin = n => hud.coin(player.pos.x, player.pos.z, n);
   world.onGate = gate => game.sfxAt('gate', gate.x, gate.z);
@@ -243,11 +251,16 @@ export function startGame(container) {
     camera.aspect = w / h;
     // portrait screens pull the camera back so the sides stay visible
     distance = w < h ? Math.min(CAMERA.portraitMax, Math.pow(h / w, CAMERA.portraitPow)) : h < 500 ? 0.9 : 1;
+    short = w > h && h < CAMERA.shortHeight;
     camera.updateProjectionMatrix();
     hud?.resize(w, h);
     stale = true;
   }
-  let camYaw = 0, zoomOut = 0, leanX = 0, leanZ = 0, bossFrame = 0, deathZoom = 1;
+  let camYaw = 0, zoomOut = 0, leanX = 0, leanZ = 0, bossFrame = 0, deathZoom = 1, intro = CAMERA.intro, short = false, wheel = 1;
+  /** the boss holds the view while it fights, and while it blows apart */
+  const bossShowing = () => (boss.state === 'dying' || (boss.alive && boss.state === 'aggro'))
+    && Math.hypot(boss.pos.x - player.pos.x, boss.pos.z - player.pos.z) < 45;
+  const bossZoom = () => short ? CAMERA.shortBossZoom : CAMERA.bossZoom;
 
   /** how far the view should lean toward the robots that are fighting the player */
   function threatLean() {
@@ -259,7 +272,13 @@ export function startGame(container) {
       x += dx; z += dz; n++;
     }
     const clampLen = (vx, vz, k, max) => { const len = Math.hypot(vx, vz) * k; const f = len > max ? max / len * k : k; return [vx * f, vz * f]; };
-    if (boss.alive && boss.state === 'aggro') return clampLen(boss.pos.x - player.pos.x, boss.pos.z - player.pos.z, CAMERA.bossLean, CAMERA.bossMax);
+    const bx = boss.pos.x - player.pos.x, bz = boss.pos.z - player.pos.z;
+    if (bossShowing()) return clampLen(bx, bz, short ? CAMERA.shortBossLean : CAMERA.bossLean, short ? CAMERA.shortBossMax : CAMERA.bossMax);
+    // first sight: on the way in, the view drifts toward the sleeping guardian (never over a live fight)
+    if (!n && boss.alive && boss.state === 'idle') {
+      const near = Math.max(0, Math.min(1, (CAMERA.bossSight - Math.hypot(bx, bz)) / 12));
+      if (near) return clampLen(bx, bz, CAMERA.bossSightLean * near, CAMERA.bossMax);
+    }
     return n ? clampLen(x / n, z / n, CAMERA.threatLean, CAMERA.threatMax) : [0, 0];
   }
   const wantYaw = () => state.settings.camera === 'follow' ? player.yaw : 0;
@@ -275,9 +294,11 @@ export function startGame(container) {
     const ease = 1 - Math.exp(-CAMERA.threatEase * dt);
     const [tx, tz] = player.alive ? threatLean() : [0, 0];
     leanX += (tx - leanX) * ease; leanZ += (tz - leanZ) * ease;
-    bossFrame += ((player.alive && boss.alive && boss.state === 'aggro' ? CAMERA.bossZoom : 0) - bossFrame) * ease;
+    bossFrame += ((player.alive && bossShowing() ? bossZoom() : 0) - bossFrame) * ease;
     deathZoom += ((player.alive ? 1 : PLAYER.respawnZoom) - deathZoom) * (1 - Math.exp(-2.5 * dt));
-    const z = controls.zoom * distance * (1 + zoomOut + bossFrame) * deathZoom;
+    if (!state.paused) intro += (1 - intro) * (1 - Math.exp(-CAMERA.introEase * dt));
+    wheel += (controls.zoom - wheel) * (1 - Math.exp(-CAMERA.zoomEase * dt)); // wheel steps glide
+    const z = wheel * distance * (1 + zoomOut + bossFrame) * deathZoom * intro;
     // shake is a fast smooth wobble, and holds still while a menu is open
     const s = state.paused || state.shopOpen ? 0 : fx.shake * CAMERA.shake * 0.5, t = performance.now() / 1000;
     const sx = (Math.sin(t * 71) + Math.sin(t * 43)) * s * 0.5, sy = (Math.sin(t * 59 + 2) + Math.sin(t * 37)) * s * 0.5;
@@ -293,9 +314,9 @@ export function startGame(container) {
     sun.target.position.copy(snapped); sun.position.copy(snapped).add(sunOffset);
   }
   function snapCamera() {
-    camYaw = wantYaw(); focus.set(player.pos.x, 0, player.pos.z);
+    wheel = controls?.zoom ?? 1; camYaw = wantYaw(); focus.set(player.pos.x, 0, player.pos.z);
     [leanX, leanZ] = player.alive ? threatLean() : [0, 0]; deathZoom = player.alive ? 1 : PLAYER.respawnZoom;
-    bossFrame = boss.alive && boss.state === 'aggro' ? CAMERA.bossZoom : 0;
+    bossFrame = bossShowing() ? bossZoom() : 0;
   }
 
   // ---------- simulation ----------
@@ -320,10 +341,12 @@ export function startGame(container) {
   /** what the zone strip says: { kind (icon), title, note, alive/total (robot pips) } or null */
   function status() {
     if (boss.state === 'dead' && Math.hypot(player.pos.x - boss.home.x, player.pos.z - boss.home.z) < boss.zoneRadius + 14)
-      return boss.waiting ? { kind: 'warn', title: 'Krater kıpırdanıyor', note: 'Geri çekil' } : { kind: 'clock', title: 'Krater sessiz', note: `${Math.ceil(boss.quiet)} sn` };
+      return boss.waiting ? { kind: 'warn', title: 'Krater kıpırdanıyor', note: 'Geri çekil' } : { kind: 'clock', title: 'Krater sessiz', note: clock(boss.quiet) };
+    if (boss.alive && boss.state === 'idle' && Math.hypot(player.pos.x - boss.pos.x, player.pos.z - boss.pos.z) < CAMERA.bossSight && !(zones.near(player.pos.x, player.pos.z)?.members.some(e => e.alive)))
+      return { kind: 'warn', title: 'Krater', note: 'Muhafız uykuda' };
     const zone = zones.near(player.pos.x, player.pos.z);
     if (zone?.wipeTimer > 0 && zone.blocked) return { kind: 'warn', title: 'Kamp toparlanıyor', note: 'Geri çekil' };
-    if (zone?.wipeTimer > 0) return { kind: 'clock', title: 'Bölge temizlendi', note: `${Math.ceil(zone.wipeTimer)} sn` };
+    if (zone?.wipeTimer > 0) return { kind: 'clock', title: 'Bölge temizlendi', note: clock(zone.wipeTimer) };
     if (economy.parked) {
       if (player.hp < player.stats.maxHp) return { kind: 'hangar', title: 'Hangarda', note: 'Onarılıyor' };
       return affordable(state) ? { kind: 'wrench', title: 'Yükseltme hazır', note: 'Terminale git' } : { kind: 'hangar', title: 'Hangarda', note: 'Kasa güvende' };
@@ -400,7 +423,7 @@ export function startGame(container) {
   window.addEventListener('focus', onFocus);
   document.addEventListener('visibilitychange', onVisibility);
 
-  resize(); snapCamera(); applyShadowSetting();
+  resize(); snapCamera(); applyShadowSetting(); hud.reveal();
   raf = requestAnimationFrame(frame);
   // brand-new players get the briefing first
   if (!state.settings.briefed && totalLevels(state.levels) === 0 && state.balance === 0) { state.paused = true; hud.openBrief(); }
@@ -410,7 +433,7 @@ export function startGame(container) {
       input: controls, audio, music, sfxSystem: sfx, director, quality, sun,
       /** advance the simulation without waiting for frames */
       tick(seconds, dt = 1 / 30) { for (let t = 0; t < seconds; t += dt) { step(dt); fx.update(dt); world.update(dt, state.time, player.pos, false); sfx.listen(player.pos.x, player.pos.z, camYaw); director.update(dt, true); } },
-      draw() { snapCamera(); render(1 / 60); if (state.shopOpen) hud.renderPreview(1 / 60); },
+      draw() { intro = 1; snapCamera(); render(1 / 60); if (state.shopOpen) hud.renderPreview(1 / 60); },
     });
   }
 

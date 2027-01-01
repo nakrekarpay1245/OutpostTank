@@ -1,6 +1,6 @@
 // Auto-aim / auto-fire, pooled projectiles, lobbed boss rockets, attack ring, damage resolution.
 import * as THREE from 'three';
-import { PLAYER, ECONOMY } from './config.js';
+import { PLAYER, ECONOMY, FX } from './config.js';
 import { wrap, clamp } from './tank.js';
 
 const SHOT = {
@@ -85,6 +85,8 @@ export function createCombat(scene, game) {
       game.economy.drop(d.x, d.z, ECONOMY.crateReward);
     } else {
       game.fx.explosion(d.x, 0.8, d.z, 1.5); game.sfxAt('barrel', d.x, d.z);
+      // a barrel should be felt, more the closer you are
+      game.fx.shake = Math.max(game.fx.shake, 0.3 * Math.max(0, 1 - Math.hypot(game.player.pos.x - d.x, game.player.pos.z - d.z) / 30));
       for (let i = 0; i < 8; i++) game.fx.fire(d.x + Math.random() * 2 - 1, 0.8 + Math.random(), d.z + Math.random() * 2 - 1, 2);
       game.economy.drop(d.x, d.z, ECONOMY.barrelReward);
       combat.splash(d.x, d.z, ECONOMY.barrelRadius, ECONOMY.barrelDamage, null);
@@ -152,6 +154,7 @@ export function createCombat(scene, game) {
     game.fx.shake = Math.max(game.fx.shake, 0.06);
   }
 
+  let idle = 0;
   combat.updatePlayer = (dt, tank) => {
     const range = tank.stats.range;
     const t = tank.alive ? pickTarget(tank, range) : null;
@@ -162,6 +165,9 @@ export function createCombat(scene, game) {
       const tx = t.pos ? t.pos.x : t.x, tz = t.pos ? t.pos.z : t.z;
       want = wrap(Math.atan2(-(tx - tank.pos.x), -(tz - tank.pos.z)) - tank.yaw); rate = PLAYER.turretRate;
     }
+    // nothing to shoot and standing still for a while: the turret has a slow look around
+    idle = !t && tank.alive && Math.abs(tank.speed) < 0.3 && Math.abs(tank.yawRate) < 0.2 ? idle + dt : 0;
+    if (idle > FX.idleScan) want = Math.sin((idle - FX.idleScan) * 0.45) * 0.55;
     const diff = wrap(want - tank.turretRel);
     tank.turretRel = wrap(tank.turretRel + clamp(diff * (1 - Math.exp(-PLAYER.turretSharp * dt)), -rate * dt, rate * dt));
     if (t && tank.cooldown <= 0 && Math.abs(wrap(want - tank.turretRel)) < PLAYER.aimTolerance) {

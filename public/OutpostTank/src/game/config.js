@@ -14,7 +14,7 @@ export const PLAYER = {
   lowHpBeat: 0.25, beatInterval: 1.05,  // warning heartbeat below this share of armour
   respawnZoom: 0.78,             // camera closes in on the wreck
   repairPerSec: 12, spawn: { x: 0, z: 19, yaw: Math.PI }, respawn: { x: 0, z: 10.1, yaw: Math.PI },
-  deathDelay: 2.2,
+  deathDelay: 2.2, deathFade: 0.35,  // s of fade to black before the hangar
 };
 
 // tracked-vehicle handling
@@ -31,11 +31,15 @@ export const TANK = {
   touchTravel: 58,                 // px of thumb travel for full input
 };
 
-export const CAMERA = { fov: 38, height: 27, back: 19, zoomMin: 0.65, zoomMax: 1.55, portraitMax: 1.8, portraitPow: 0.75, lead: 0.3, follow: 6,
+export const CAMERA = { fov: 38, height: 27, back: 19, zoomMin: 0.65, zoomMax: 1.55, zoomEase: 12, portraitMax: 1.8, portraitPow: 0.75, lead: 0.3, follow: 6,
   yawFollow: 2.4, ahead: 2.2, speedZoom: 0.09,
   // combat framing: the view leans toward whoever is fighting you so they stay on screen
-  threatLean: 0.4, threatMax: 4.5, bossLean: 0.55, bossMax: 8, bossZoom: 0.14, threatEase: 2.2,
-  shake: 1.0 };
+  threatLean: 0.4, threatMax: 4.5, bossLean: 0.65, bossMax: 10.5, bossZoom: 0.18, threatEase: 2.2,
+  shake: 1.0,
+  // opening shot: starts close on the tank and eases out once the player has control
+  intro: 0.68, introEase: 1.5, respawnIntro: 0.86,
+  // boss framing: visible before it wakes (approach), and on short landscape phones kept clear of the top HUD
+  bossSight: 38, bossSightLean: 0.3, shortHeight: 500, shortBossZoom: 0.3, shortBossLean: 0.68, shortBossMax: 11 };
 
 export const ENEMIES = {
   'EN-D1': { hp: 45, speed: 5.4, radius: 0.9, reward: 1, weapon: 'saw', damage: 5, range: 2.8, keep: 2.3, cooldown: 1.0, gauge: 1.1 },
@@ -108,6 +112,8 @@ export const FX = {
   hitStop: 0.055, hitStopScale: 0.15,     // micro freeze on a kill
   deathSlow: 0.7, deathSlowScale: 0.4,    // slow motion as your own tank goes up
   wreckSmoke: 2.6,            // s a destroyed robot keeps smouldering
+  bossHitStop: 0.14, bossSlow: 0.9,  // the killing blow on the boss, then its final blast in slow motion
+  idleScan: 5,                 // s of standing with nothing in reach before the turret starts looking around
   motes: 0.22,                // s between drifting dust wisps (world liveliness)
 };
 

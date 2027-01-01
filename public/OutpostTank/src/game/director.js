@@ -89,7 +89,10 @@ export function createDirector({ game, sfx, music, root }) {
     }
     for (const [zone, done] of wiped) {
       const now = zone.wipeTimer > 0;
-      if (now && !done && dist(zone.x, zone.z) < 45) { sfx.play('zone_clear', 1, 1, { delay: 0.45 }); fx.later(0.45, () => fx.pulse(zone.x, zone.z, 8, fx.colors.gold, 1, 0.45)); }
+      if (now && !done && dist(zone.x, zone.z) < 45) { // the camp falls: chime, ring, then its name a beat later
+        sfx.play('zone_clear', 1, 1, { delay: 0.45 });
+        fx.later(0.45, () => { fx.pulse(zone.x, zone.z, 8, fx.colors.gold, 1, 0.45); game.toast(`${zone.name} temizlendi`, 'success'); });
+      }
       wiped.set(zone, now);
     }
     return threats;
@@ -104,7 +107,10 @@ export function createDirector({ game, sfx, music, root }) {
 
     if (alive && boss.rise > 0 && was.rise <= 0) { fx.emerge(x, z, 3.2); sfx.at('emerge', x, z, 1, 0.55, 70); sfx.play('boss_wake', clamp01(1.4 - d / 60)); }
     was.rise = alive ? boss.rise : 0;
-    if (aggro && was.state === 'idle') fx.pulse(x, z, 12, fx.colors.red, 1, 0.9);
+    if (aggro && was.state === 'idle') { // it wakes: ring, ground shudder and a second, wider ring
+      fx.pulse(x, z, 12, fx.colors.red, 1, 0.9); fx.later(0.22, () => fx.pulse(x, z, 17, fx.colors.red, 1, 0.5));
+      if (d < 45) { fx.shake = Math.max(fx.shake, 0.4); game.haptic(70); }
+    }
     // the salvo grows: say it with more than a toast
     if (alive && boss.salvo > was.salvo) { fx.pulse(x, z, 10, fx.colors.red, 0.8, 1); sfx.play('boss_wake', 0.6, 1.35); }
     was.salvo = boss.salvo;

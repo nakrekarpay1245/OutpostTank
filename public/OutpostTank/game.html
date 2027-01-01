@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Outpost Tank</title>
 <meta name="theme-color" content="#1b1812">
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231b1812' d='M6 0h20l6 6v20l-6 6H6l-6-6V6z'/%3E%3Cpath fill='%23ffb62e' d='M6 19h20l-3 7H9zM11 12h10v6H11zM14.5 4h3v9h-3z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./src/game/ui.css">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#c4b49c}#game{position:fixed;inset:0}</style>
 <script type="importmap">
@@ -22,7 +22,7 @@ setTimeout(() => {
   const boot = document.getElementById('boot');
   try {
     startGame(document.getElementById('game'));
-    boot.remove();
+    boot.classList.add('out'); setTimeout(() => boot.remove(), 400);
   } catch (e) { // [own] e.g. WebGL unavailable: say so instead of "loading" forever
     console.error(e);
     boot.textContent = 'Oyun başlatılamadı. Tarayıcında WebGL açık mı? Sayfayı yenile.';

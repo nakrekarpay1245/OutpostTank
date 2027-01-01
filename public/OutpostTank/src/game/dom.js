@@ -27,4 +27,16 @@ export function replay(node, name) {
   node.classList.add(name);
 }
 
+/** one easing for every gold counter, up or down: quick at first, settling onto the value */
+export function roll(shown, target, dt) {
+  const d = target - shown, step = Math.max(dt * 20, Math.abs(d) * dt * 6);
+  return Math.abs(d) <= step ? target : shown + Math.sign(d) * step;
+}
+
+/** one format for every waiting time: "45 sn" under a minute, "2:30" above */
+export function clock(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  return s < 60 ? `${s} sn` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export const decimal = (v, digits = 1) => v.toFixed(digits).replace(/\.0+$/, '').replace('.', ',');
