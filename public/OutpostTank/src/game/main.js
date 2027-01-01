@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createTrails } from './trails.js';
 import { LOOP, CAMERA, LIGHT, DEGRADE, PLAYER, ECONOMY, BOSS, AUDIO, ENEMIES, FX } from './config.js';
 import { createState } from './state.js';
+import { load, SAVE_KEY } from './save.js';
 import { createInput, isTouchDevice } from './input.js';
 import { createWorld } from './world.js';
 import { createFx } from './fx.js';
@@ -63,7 +64,7 @@ export function startGame(container) {
     state, player, world, fx, trails, zones, boss, scene, camera, renderer,
     units: [...zones.enemies, boss],
     sfx: (name, vol) => sfx.play(name, vol),
-    haptic: ms => { if (touch && state.settings.haptics) navigator.vibrate?.(ms); },
+    haptic: ms => { if (touch && state.settings.haptics && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms); },
     sfxAt: (name, x, z) => sfx.play(name, Math.max(0, Math.min(1, 1.25 - Math.hypot(x - player.pos.x, z - player.pos.z) / 40))),
   };
   const combat = game.combat = createCombat(scene, game);
@@ -78,7 +79,7 @@ export function startGame(container) {
       resume: () => { sfx.play('click'); setPaused(false); },
       help: () => { sfx.play('click'); hud.openBrief(); },
       briefDone: () => { sfx.play('click'); endBriefing(); },
-      settings: () => { sfx.play('click'); setPaused(true); },
+      settings: () => { if (state.shopOpen || hud.briefing) return; sfx.play('click'); setPaused(true); },
       buy: id => {
         const before = player.stats.maxHp;
         if (!buy(state, id)) return;
@@ -109,6 +110,7 @@ export function startGame(container) {
     onInteract: () => interact(),
     onCamera: () => {
       state.settings.camera = state.settings.camera === 'follow' ? 'north' : 'follow'; state.persist();
+      hud.syncMenu();
       hud.toast(state.settings.camera === 'follow' ? 'Kamera: araç takip' : 'Kamera: sabit (kuzey)');
     },
     onPause: code => {
@@ -171,7 +173,6 @@ export function startGame(container) {
   };
   game.onBossDead = (x, z) => {
     economy.drop(x, z, BOSS.dropGold, BOSS.dropPieces, BOSS.coinLife);
-    state.balance += BOSS.bankedBonus; state.persist();
     hud.toast(`Muhafız yok edildi! Kasaya +${BOSS.bankedBonus}`, 'amber');
   };
   game.onCoin = n => hud.coin(player.pos.x, player.pos.z, n);
@@ -201,7 +202,9 @@ export function startGame(container) {
   function applyShadowSetting() {
     const s = state.settings.shadows;
     setShadow(s === 'off' ? 0 : s === 'low' ? DEGRADE.shadowMapLow : LIGHT.shadowMap);
-    if (s === 'auto') { quality.step = 0; fx.density = 1; setRatio(baseRatio); }
+    // any choice starts from full resolution and particles; only 'auto' may step them down again
+    quality.step = 0; quality.log.length = 0; fx.density = 1;
+    if (quality.ratio !== baseRatio) setRatio(baseRatio);
   }
   const LADDER = [
     ['gölge haritası 1024', () => setShadow(DEGRADE.shadowMapLow)],
@@ -229,6 +232,7 @@ export function startGame(container) {
   let distance = 1, stale = true;
   function resize() {
     const w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
+    if (!w || !h) return; // hidden frame: a 0×0 size would make the camera matrix NaN
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // portrait screens pull the camera back so the sides stay visible
@@ -312,6 +316,7 @@ export function startGame(container) {
     if (boss.state === 'dead' && Math.hypot(player.pos.x - boss.home.x, player.pos.z - boss.home.z) < boss.zoneRadius + 14)
       return boss.waiting ? { kind: 'warn', title: 'Krater kıpırdanıyor', note: 'Geri çekil' } : { kind: 'clock', title: 'Krater sessiz', note: `${Math.ceil(boss.quiet)} sn` };
     const zone = zones.near(player.pos.x, player.pos.z);
+    if (zone?.wipeTimer > 0 && zone.blocked) return { kind: 'warn', title: 'Kamp toparlanıyor', note: 'Geri çekil' };
     if (zone?.wipeTimer > 0) return { kind: 'clock', title: 'Bölge temizlendi', note: `${Math.ceil(zone.wipeTimer)} sn` };
     if (economy.parked) {
       if (player.hp < player.stats.maxHp) return { kind: 'hangar', title: 'Hangarda', note: 'Onarılıyor' };
@@ -325,8 +330,9 @@ export function startGame(container) {
   }
   const view = { camera, player, camYaw: 0, screen: { x: 0, y: 0, w: 1, h: 1 }, home: PLAYER.respawn, target: null, prompt: '', status: null, goal: null, boss: null, units: game.units, respawn: 0 };
   const projected = new THREE.Vector3();
-  function render(dt) {
-    world.update(dt, state.time, player.pos, state.shopOpen);
+  /** worldDt is 0 while the game is held, so breakable respawn timers wait too */
+  function render(dt, worldDt = dt) {
+    world.update(worldDt, state.time, player.pos, state.shopOpen);
     updateCamera(dt);
     camera.updateMatrixWorld();
     projected.set(player.pos.x, 1.2, player.pos.z).project(camera);
@@ -359,14 +365,28 @@ export function startGame(container) {
     else if (state.shopOpen) state.time += dt;
     const drive = controls.drive;
     sfx.engine(Math.abs(player.speed) / player.stats.speed, active && player.alive, Math.min(1, Math.abs(player.throttle) + Math.abs(player.yawRate) * 0.35 + (drive.brake ? 0 : 0.0)), player.boosting);
-    render(dt);
+    render(dt, active ? dt : 0);
     if (state.shopOpen) hud.renderPreview(dt || 1 / 60);
     if (active && !document.hidden && real < 5) quality.sample(real); // only skips tab-switch gaps
   }
 
-  const onBlur = () => { controls.clear(); if (!state.paused && !state.shopOpen) setPaused(true); audio.suspend(); state.persist(); };
+  const onBlur = () => { controls.clear(); if (!state.paused && !state.shopOpen) setPaused(true); audio.suspend(); }; // no save here: every change already saves itself, and a stale tab must not overwrite a newer one
   const onFocus = () => { last = performance.now(); audio.resume(); };
   const onVisibility = () => (document.hidden ? onBlur() : onFocus());
+  /** another tab of the game saved: adopt its progress, so this one never writes older gold or levels over it */
+  const onStorage = e => {
+    if (e.key !== SAVE_KEY || !e.newValue) return;
+    const data = load(e.newValue);
+    if (!data) return;
+    const maxHp = player.stats.maxHp;
+    state.balance = data.balance; state.bossKills = data.bossKills;
+    Object.assign(state.levels, data.levels); Object.assign(state.settings, data.settings);
+    player.applyStats(statsFor(state.levels)); player.applyLevels(state.levels);
+    if (player.alive) player.hp = Math.max(1, Math.min(player.stats.maxHp, player.hp + Math.max(0, player.stats.maxHp - maxHp)));
+    boss.rescale(); audio.apply(AUDIO.musicRatio); applyShadowSetting(); hud.syncMenu();
+    if (state.shopOpen) hud.openShop();
+  };
+  window.addEventListener('storage', onStorage);
   window.addEventListener('resize', resize);
   window.addEventListener('blur', onBlur);
   window.addEventListener('focus', onFocus);
@@ -389,6 +409,7 @@ export function startGame(container) {
   return function dispose() {
     running = false; cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
+    window.removeEventListener('storage', onStorage);
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
     document.removeEventListener('visibilitychange', onVisibility);

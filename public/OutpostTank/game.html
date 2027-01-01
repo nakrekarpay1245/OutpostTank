@@ -19,8 +19,15 @@
 import { startGame } from './src/game/main.js';
 // let the boot screen paint before the models are built
 setTimeout(() => {
-  startGame(document.getElementById('game'));
-  document.getElementById('boot').remove();
+  const boot = document.getElementById('boot');
+  try {
+    startGame(document.getElementById('game'));
+    boot.remove();
+  } catch (e) { // [own] e.g. WebGL unavailable: say so instead of "loading" forever
+    console.error(e);
+    boot.textContent = 'Oyun başlatılamadı. Tarayıcında WebGL açık mı? Sayfayı yenile.';
+    boot.style.padding = '24px'; boot.style.textAlign = 'center';
+  }
 }, 30);
 </script>
 </body>

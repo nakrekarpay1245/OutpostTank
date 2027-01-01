@@ -32,7 +32,10 @@ export function createEconomy(scene, game) {
 
   function spawn(x, z, value, life) {
     let c = coins.find(q => !q.on);
-    if (!c) { coins[0].value += value; return; }
+    if (!c) { // pool full: pile onto the freshest coin so the gold cannot expire early
+      const keep = coins.reduce((a, b) => (b.ttl > a.ttl ? b : a));
+      keep.value += value; keep.ttl = Math.max(keep.ttl, life); return;
+    }
     const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3;
     Object.assign(c, { on: true, x, y: 1, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 4 + Math.random() * 3, value, ttl: life, age: 0, pull: 0 });
   }

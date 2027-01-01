@@ -117,18 +117,35 @@ export function createHud(root, { state, touch, actions, zones, terminal }) {
     for (let i = used; i < bars.length; i++) w.show(bars[i], false);
   }
 
+  // a held Enter would otherwise click the focused button again and again (and buy every level)
+  const onKeyDown = e => { if (e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter') && e.target.closest?.('button')) e.preventDefault(); };
+  let boughtAt = -1e9;
   const onClick = e => {
     const btn = e.target.closest('[data-act]');
     if (!btn || btn.disabled) return;
+    if (btn.dataset.act === 'buy') { // [own] one purchase per tap, even when the tap bounces
+      if (e.timeStamp - boughtAt < 250) return;
+      boughtAt = e.timeStamp;
+    }
     // a mouse click must not leave focus on a HUD button, or Space would press it again
     if (e.detail && !btn.closest('.fk-overlay')) btn.blur();
     actions[btn.dataset.act]?.(btn.dataset.id);
   };
+  // browsers send `click` for the first finger only: with a thumb on a stick, pause and workshop were dead
+  const onSecondFinger = e => {
+    if (e.pointerType !== 'touch' || e.isPrimary) return;
+    const btn = e.target.closest('.fk-menu-btn, .fk-prompt');
+    if (!btn) return;
+    const r = btn.getBoundingClientRect(); // a finger that slid off cancels, like a normal click
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) actions[btn.dataset.act]?.();
+  };
+  root.addEventListener('pointerup', onSecondFinger);
   const onInput = e => {
     const k = e.target.dataset.set;
     if (k) { actions.setting(k, +e.target.value); menu.sync(); }
   };
   root.addEventListener('click', onClick);
+  root.addEventListener('keydown', onKeyDown);
   root.addEventListener('input', onInput);
 
   return {
@@ -237,6 +254,6 @@ export function createHud(root, { state, touch, actions, zones, terminal }) {
         n.el.style.opacity = Math.min(1, (0.75 - n.t) * 3);
       }
     },
-    dispose() { shop.dispose(); root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); },
+    dispose() { shop.dispose(); root.removeEventListener('click', onClick); root.removeEventListener('keydown', onKeyDown); root.removeEventListener('input', onInput); root.removeEventListener('pointerup', onSecondFinger); },
   };
 }

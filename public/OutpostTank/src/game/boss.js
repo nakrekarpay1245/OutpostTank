@@ -44,7 +44,7 @@ export function createBoss(scene, state) {
     },
     die(game) {
       this.alive = false; this.state = 'dying'; this.hp = 0; this.dying = 2.4; this.boom = 0;
-      state.bossKills++; this.quiet = BOSS.quietTime; state.persist();
+      state.bossKills++; state.balance += BOSS.bankedBonus; /* saved together with the kill */ this.quiet = BOSS.quietTime; state.persist();
       game.sfx('bigExplosion');
     },
 

@@ -242,3 +242,32 @@ All sound is synthesised with WebAudio and starts after the first input. To use 
 - `ENV-CAMO-01` lowest vertex is at y = 0.076; it was already so before this pass and was left.
 - The brief's 248 placement figure was not reproduced by my count; before and after counts are identical.
 - [own] Added a Vite/React host (`src/App.tsx`) that bundles the game into one `dist/index.html`, using npm `three@0.160.0` there; the static `game.html` still uses `vendor/`.
+
+## Fix Touch
+
+Correctness pass. No new features or content; economy numbers, handling, zones and boss ladder are unchanged.
+The save key (`outpostTank.v2`) and format are unchanged.
+
+| # | Bug — how to reproduce | Fix |
+|---|---|---|
+| 1 | **Progress lost with two tabs.** Open the game in two tabs, buy an upgrade in the second, then focus and leave the first: its old save overwrote gold and levels. | Removed the redundant save on blur; a tab now adopts saves written by another tab (`storage` event). |
+| 2 | **Boss gold vanished.** Leave 90+ coins on the ground, then kill the boss: its 150 was merged into one old coin and expired with it. | A full coin pool merges into the freshest coin and refreshes its lifetime. |
+| 3 | **Held Enter bought every level.** Workshop, focus "Satın al", hold Enter. | Key auto-repeat no longer clicks buttons. |
+| 4 | **Boss bonus lost.** Close or reload during the ~2.4 s boss death: the kill was saved, the +25 was not. | The bonus is banked and saved with the kill. |
+| 5 | **Crates and barrels respawned during pause, workshop and briefing.** | Their timer only runs while the game runs. |
+| 6 | **Pause and workshop buttons dead while a thumb is on a control** (touch). | Second-finger taps on those two buttons are handled. |
+| 7 | **"Yüksek / Düşük / Kapalı" kept the auto-reduced resolution and particles.** | Any shadow choice restores full resolution and particles. |
+| 8 | **Workshop and pause menu could stack** (workshop open, Tab to the gear, Enter). | The gear is ignored while the workshop or briefing is open. |
+| 9 | **C in the pause menu** changed the camera but not the highlighted button. | The menu resyncs. |
+| 10 | **Cleared camp stuck at "1 sn"** while you stand in it. | Shows "Kamp toparlanıyor · Geri çekil". |
+| 11 | **A wrong-typed volume in the save threw on first input** (edited or damaged save). | Settings are type-checked on load; bad values fall back to defaults. |
+| 12 | **Armour alarm covered the HP number** on desktop windows under ~1100 px. | Alarm sits above the plate there. |
+| 13 | **320 px phones:** armour plate ran under the Kasa counter, shadow buttons overflowed, sliders were 40 px. | Narrow-screen rules. |
+
+`[own]` robustness (not reproduced bugs): 250 ms purchase debounce; audio unlock also on touch release and resume from iOS
+"interrupted"; no vibrate call before the first tap; Ctrl/Cmd shortcuts are not read as driving (and releasing Cmd drops held keys);
+touch sticks release on lost pointer capture; long-press menu suppressed on touch; 0×0 resize ignored; a Turkish error message
+instead of an endless boot screen if the game cannot start.
+
+Known and left as is: world state (coins on the ground, cargo, broken props, boss rest timer) is not saved, so a reload resets it,
+including the boss's 5-minute rest.

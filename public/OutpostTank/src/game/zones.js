@@ -32,8 +32,9 @@ export function createZones(scene) {
         if (zone.wipeTimer > 0) {
           zone.wipeTimer -= dt;
           if (zone.wipeTimer <= 0) {
-            if (zone.members.every(e => clearOf(p, e.home))) { zone.wipeTimer = 0; zone.members.forEach(e => e.emerge()); }
-            else zone.wipeTimer = 0.5; // never rebuild a camp on top of the player
+            zone.blocked = !zone.members.every(e => clearOf(p, e.home));
+            if (zone.blocked) zone.wipeTimer = 0.5; // never rebuild a camp on top of the player
+            else { zone.wipeTimer = 0; zone.members.forEach(e => e.emerge()); }
           }
           continue;
         }

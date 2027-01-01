@@ -9,7 +9,7 @@ export function createAudioCore(settings) {
     get ctx() { return ctx; }, get sfxBus() { return sfxBus; }, get musicBus() { return musicBus; }, get noise() { return noise; },
     /** must be called from a user gesture (autoplay policy) */
     unlock() {
-      if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return false; }
+      if (ctx) { if (ctx.state !== 'running') ctx.resume(); return false; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
       ctx = new AC();
@@ -27,7 +27,7 @@ export function createAudioCore(settings) {
       musicBus.gain.value = settings.muteMusic ? 0 : settings.music * musicRatio;
     },
     suspend() { ctx?.suspend(); },
-    resume() { if (ctx?.state === 'suspended') ctx.resume(); },
+    resume() { if (ctx && ctx.state !== 'running') ctx.resume(); }, // iOS also reports 'interrupted'
     close() { ctx?.close(); ctx = null; },
   };
   return core;

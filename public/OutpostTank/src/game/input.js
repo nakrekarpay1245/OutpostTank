@@ -23,18 +23,23 @@ export function createInput(root, { touch, onInteract, onPause, onCamera, onFirs
 
   const gesture = () => onFirstGesture?.();
   on(window, 'pointerdown', gesture);
+  // touch browsers only unlock audio on the release of a tap, not on the press
+  on(window, 'pointerup', gesture);
+  on(window, 'touchend', gesture);
   on(window, 'keydown', gesture);
 
   if (!touch) {
     on(window, 'keydown', e => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) { if (e.code !== 'Escape') return; }
       if (e.code === 'Space' && e.target.closest?.('.fk-overlay')) return; // Space still presses menu buttons
+      if (e.metaKey || e.ctrlKey) return; // [own] browser shortcuts are not driving input
       if (DRIVE.includes(e.code)) { keys.add(e.code); e.preventDefault(); }
       else if (e.code === 'KeyE' && !e.repeat) onInteract();
       else if (e.code === 'KeyC' && !e.repeat) onCamera();
       else if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) onPause(e.code);
     });
-    on(window, 'keyup', e => keys.delete(e.code));
+    // [own] macOS swallows key-ups while Cmd is held: let go of everything when it is released
+    on(window, 'keyup', e => { if (e.key === 'Meta') keys.clear(); else keys.delete(e.code); });
     on(root, 'wheel', e => {
       if (e.target.closest?.('.fk-overlay')) return;
       e.preventDefault();
@@ -75,6 +80,7 @@ export function createInput(root, { touch, onInteract, onPause, onCamera, onFirs
     on(zone, 'pointermove', move);
     on(zone, 'pointerup', e => { if (e.pointerId === s.id) release(); });
     on(zone, 'pointercancel', e => { if (e.pointerId === s.id) release(); });
+    on(zone, 'lostpointercapture', e => { if (e.pointerId === s.id) release(); }); // [own] never leave a stick held
     releases.push(release);
     return s;
   }
@@ -90,6 +96,7 @@ export function createInput(root, { touch, onInteract, onPause, onCamera, onFirs
     return s;
   }
 
+  if (touch) on(root, 'contextmenu', e => e.preventDefault()); // [own] long press must not open a menu over the sticks
   const lever = touch && axis('.fk-zone-l', '.fk-lever', true);
   const pad = touch && axis('.fk-zone-r', '.fk-steer', false);
   const brakeBtn = touch && hold('.fk-btn-brake');
