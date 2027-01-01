@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as TX from './textures.js';
+import { stylize } from '../chars/shade.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export { V };
@@ -8,8 +9,8 @@ export { V };
 // ---------- materials ----------
 const MATS = new Map();
 const std = (key, map, rough = 0.8, metal = 0, extra = {}) => () => {
-  const m = new THREE.MeshStandardMaterial({ map: map(), roughness: rough, metalness: metal, ...extra });
-  m.name = key; return m;
+  const m = new THREE.MeshStandardMaterial({ map: map(), roughness: rough, metalness: metal * 0.7, ...extra });
+  m.name = key; return stylize(m, 'static');
 };
 const paint = (base, opt = {}) => () => TX.metalPainted({ base, ...opt });
 const DEFS = {
@@ -20,11 +21,12 @@ const DEFS = {
   corr: [paint('#8C8E86', { corrugated: true }), 0.65, 0.35],
   corrGreen: [paint('#77796A', { corrugated: true }), 0.7, 0.3],
   steel: [paint('#5C6063'), 0.65, 0.4],
-  dark: [paint('#3F454B'), 0.65, 0.4],
+  dark: [paint('#4B535B'), 0.65, 0.4],
+  termTeal: [paint('#5E8C86'), 0.6, 0.25],
   trim: [paint('#81837C'), 0.65, 0.4],
-  rust: [paint('#6E4A34'), 0.75, 0.3],
+  rust: [paint('#80553A'), 0.72, 0.3],
   gateSteel: [paint('#706A60'), 0.7, 0.35],
-  olive: [paint('#6C6E62'), 0.7, 0.3],
+  olive: [paint('#7C8066'), 0.7, 0.3],
   tankGreen: [paint('#7F877C'), 0.68, 0.3],
   genTeal: [paint('#788880'), 0.7, 0.3],
   red: [paint('#9E322C'), 0.65, 0.2],
@@ -182,15 +184,16 @@ export function barbWire(pts, { radius = 0.009, spacing = 0.25, segs, barb = 0.0
   const n = Math.max(1, Math.round(len / spacing));
   for (let i = 0; i < n; i++) {
     const p = c.getPointAt((i + 0.5) / n);
-    list.push({ p, r: [i, i * 2.1, 0.7], s: [barb, barb * 0.22, barb * 0.22] }, { p, r: [i, i * 2.1, -0.9], s: [barb * 0.22, barb, barb * 0.22] });
+    list.push({ p, r: [i, i * 2.1, 0.7], s: [barb * 1.1, barb * 0.26, barb * 0.26] }, { p, r: [i, i * 2.1, -0.9], s: [barb * 0.22, barb, barb * 0.22] });
   }
   A(g, instanced(barbGeo, M('rust'), list, 'barbs'));
   return g;
 }
 // helical concertina coil running along local +X
 export function coil(length, rad, turns, opt) {
-  const n = Math.round(turns * 8), pts = [];
-  for (let i = 0; i <= n; i++) { const a = i / 8 * Math.PI * 2; pts.push(V(length * i / n, Math.cos(a) * rad, Math.sin(a) * rad)); }
+  turns *= 0.8; // lighter wire: 6 segments per turn reads the same at game distance
+  const n = Math.round(turns * 6), pts = [];
+  for (let i = 0; i <= n; i++) { const a = i / 6 * Math.PI * 2; pts.push(V(length * i / n, Math.cos(a) * rad, Math.sin(a) * rad)); }
   return barbWire(pts, { segs: n, ...opt });
 }
 

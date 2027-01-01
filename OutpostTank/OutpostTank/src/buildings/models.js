@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V, M, clothMat, A, GRP, mesh, at, rot, uvBox, RB, box, CYL, cyl, LATHE, rod, TUBE, instanced, bolts, pipeRun, valveWheel, barbWire, coil,
   bagGeometry, ladder, drum, plank, crate, hingeDoor, prism, extrude, archShell, arcPts, sheet, ground } from './helpers.js';
 import * as TX from './textures.js';
+import { stylize } from '../chars/shade.js';
 
 const PI = Math.PI;
 const torus = (p, R, r, mat, x, y, z, rs = 4, ts = 14, arc = PI * 2) => A(p, at(mesh(new THREE.TorusGeometry(R, r, rs, ts, arc), mat), x, y, z));
@@ -20,7 +21,7 @@ const gauge = (r = 0.11) => {
 const bags = (list, name, w = 0.56, h = 0.26, d = 0.38) => instanced(bagGeometry(), M('canvas'), list.map(([x, y, z, ry = 0], i) => ({ p: V(x, y, z), r: [0, ry + Math.sin(i * 7) * 0.07, Math.sin(i * 3) * 0.04], s: [w, h, d] })), name);
 const ropeMat = () => M('woodDark');
 function repeated(key, rx, ry) {
-  const m = M(key).clone(); m.map = m.map.clone();
+  const m = stylize(M(key).clone(), 'static'); m.map = m.map.clone();
   m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.repeat.set(rx, ry); m.map.needsUpdate = true;
   return m;
 }
@@ -43,11 +44,25 @@ function wireBracket(p, prefix, x, z, ry = 0) {
 }
 function wirePivot(root, name, origin, start, len, turns, ry = 0) {
   const g = A(root, GRP(name, ...origin)); g.rotation.y = ry;
-  const c = A(g, coil(len, 0.153, turns, { spacing: 0.42, radius: 0.017, barb: 0.045 }));
+  const c = A(g, coil(len, 0.153, turns, { spacing: 0.56, radius: 0.019, barb: 0.052 }));
   c.position.x = start;
+}
+let wallCount = 0;
+function wallDressing(root, n) {
+  for (const s of [-1, 1]) {
+    if (n % 5 === 1) { // riveted sheet patch
+      box(root, 0.72, 0.9, 0.03, M('corrGreen'), -0.5 + (n % 2), 1.45, s * 0.162, 0.008).name = 'WALL01_patch';
+      box(root, 0.8, 0.07, 0.045, M('rust'), -0.5 + (n % 2), 1.93, s * 0.165, 0.008);
+    } else if (n % 5 === 3) { // buttress
+      box(root, 0.26, 1.7, 0.12, M('concDark'), 0.25, 0.85, s * 0.16, 0.035).name = 'WALL01_buttress';
+    } else if (n % 7 === 2) { // painted warning band
+      box(root, 1.3, 0.26, 0.02, M('hazard'), -0.2, 0.68, s * 0.156, 0.006).name = 'WALL01_band';
+    }
+  }
 }
 export function buildWall01() {
   const root = GRP('ENV-WALL-01');
+  wallDressing(root, wallCount++);
   wallRun(root, 'WALL01_', -1.5, 1.5);
   box(root, 0.3, 3, 0.4, M('conc'), 1.35, 1.5, 0, 0.045).name = 'WALL01_pilaster';
   [-0.75, 0.75].forEach(x => wireBracket(root, 'WALL01_', x, 0));
@@ -74,20 +89,20 @@ export function buildWall02() {
 export function buildFence01() {
   const root = GRP('ENV-FENCE-01'), body = A(root, GRP('FENCE_body'));
   [-1.5, 1.5].forEach(x => {
-    cyl(body, 0.035, 2.15, M('galv'), x, 1.075, 0, 12).name = 'FENCE_post';
-    cyl(body, 0.045, 0.05, M('galv'), x, 0.025, 0, 12);
-    [0.2, 2.08].forEach(y => cyl(body, 0.045, 0.14, M('galv'), x, y, 0, 10));
-    [0.55, 1.15, 1.72].forEach(y => { cyl(body, 0.042, 0.05, M('galv'), x, y, 0, 8); box(body, 0.1, 0.045, 0.03, M('galv'), x - Math.sign(x) * 0.055, y, 0, 0.008); });
+    cyl(body, 0.035, 2.15, M('galv'), x, 1.075, 0, 8).name = 'FENCE_post';
+    cyl(body, 0.045, 0.05, M('galv'), x, 0.025, 0, 8);
+    [0.2, 2.08].forEach(y => cyl(body, 0.045, 0.14, M('galv'), x, y, 0, 8));
+    [0.55, 1.15, 1.72].forEach(y => { cyl(body, 0.042, 0.05, M('galv'), x, y, 0, 6); box(body, 0.1, 0.045, 0.03, M('galv'), x - Math.sign(x) * 0.055, y, 0, 0.008); });
     bolts(body, [[x - 0.03, 0.055, -0.03], [x + 0.03, 0.055, -0.03], [x - 0.03, 0.055, 0.03], [x + 0.03, 0.055, 0.03]], 0.012);
-    rod(body, V(x - Math.sign(x) * 0.1, 0.22, 0), V(x - Math.sign(x) * 0.1, 2.06, 0), 0.014, M('galv'), 6);
+    rod(body, V(x - Math.sign(x) * 0.1, 0.22, 0), V(x - Math.sign(x) * 0.1, 2.06, 0), 0.014, M('galv'), 4);
     link(body, V(x, 2.13, 0), V(x, 2.47, -0.23), 0.06, M('galv'), 0.05);
   });
-  [0.2, 2.08].forEach(y => rod(body, V(-1.5, y, 0), V(1.5, y, 0), 0.028, M('galv'), 10).name = 'FENCE_rail');
+  [0.2, 2.08].forEach(y => rod(body, V(-1.5, y, 0), V(1.5, y, 0), 0.028, M('galv'), 6).name = 'FENCE_rail');
   A(body, mesh(new THREE.PlaneGeometry(2.8, 1.86), clothMat('chain', () => TX.diamondMesh(), { metalness: 0.3, roughness: 0.65 }), 0, 1.14, 0)).name = 'FENCE_mesh';
   const top = A(root, GRP('FENCE_wire_strands', 0, 2.47, -0.23));
   [0.3, 0.63, 0.96].forEach(t => {
     const y = -0.34 * (1 - t), z = 0.23 * (1 - t);
-    A(top, barbWire([V(-1.5, y, z), V(-0.75, y - 0.018, z), V(0, y - 0.028, z), V(0.75, y - 0.018, z), V(1.5, y, z)], { spacing: 0.3, segs: 12, radius: 0.01, barb: 0.048 }));
+    A(top, barbWire([V(-1.5, y, z), V(-0.75, y - 0.018, z), V(0, y - 0.028, z), V(0.75, y - 0.018, z), V(1.5, y, z)], { spacing: 0.46, segs: 8, radius: 0.012, barb: 0.055 }));
   });
   return root;
 }
@@ -377,17 +392,17 @@ export function buildTerm01() {
   const root = GRP('ENV-TERM-01'), body = A(root, GRP('TERM_body'));
   [-0.54, 0.54].forEach(x => {
     box(body, 0.46, 0.09, 0.84, M('dark'), x, 0.045, 0, 0.03).name = 'TERM_footplate';
-    box(body, 0.36, 0.66, 0.7, M('olive'), x, 0.41, 0, 0.06, 1).name = 'TERM_cabinet';
+    box(body, 0.36, 0.66, 0.7, M('termTeal'), x, 0.41, 0, 0.06, 1).name = 'TERM_cabinet';
     box(body, 0.26, 0.44, 0.02, M('trim'), x, 0.4, -0.353, 0.008);
     for (const y of [0.13, 0.69]) { box(body, 0.12, 0.13, 0.04, M('steel'), x, y, -0.36); bolts(body, [[x, y, -0.385]], 0.022); }
   });
   box(body, 0.74, 0.54, 0.05, M('dark'), 0, 0.45, 0.24);
   box(body, 0.42, 0.1, 0.08, M('steel'), 0, 0.22, 0.19);
-  A(body, at(prism(1.6, 0.96, 0.11, 0.09, 0.03, M('olive')), 0, 0.72, 0)).name = 'TERM_desk';
+  A(body, at(prism(1.6, 0.96, 0.11, 0.09, 0.03, M('termTeal')), 0, 0.72, 0)).name = 'TERM_desk';
   const crt = A(body, GRP('TERM_monitor', 0, 0.83, 0.1));
-  box(crt, 0.7, 0.14, 0.34, M('olive'), 0, 0.07, -0.02, 0.03);
-  box(crt, 0.66, 0.52, 0.34, M('olive'), 0, 0.4, 0.04, 0.07, 1);
-  box(crt, 0.5, 0.4, 0.16, M('olive'), 0, 0.39, 0.27, 0.06);
+  box(crt, 0.7, 0.14, 0.34, M('termTeal'), 0, 0.07, -0.02, 0.03);
+  box(crt, 0.66, 0.52, 0.34, M('termTeal'), 0, 0.4, 0.04, 0.07, 1);
+  box(crt, 0.5, 0.4, 0.16, M('termTeal'), 0, 0.39, 0.27, 0.06);
   box(crt, 0.53, 0.4, 0.03, M('dark'), 0, 0.41, -0.135, 0.012);
   A(crt, rot(at(mesh(new THREE.PlaneGeometry(0.46, 0.33), M('screen')), 0, 0.41, -0.153), 0, PI)).name = 'TERM_screen';
   [0.34, 0.39, 0.44, 0.49].forEach(y => box(crt, 0.02, 0.022, 0.18, M('dark'), -0.332, y, 0.04));
@@ -396,6 +411,7 @@ export function buildTerm01() {
   A(pad, instanced(new THREE.CylinderGeometry(0.018, 0.022, 0.035, 7), M('dark'), [-0.27, -0.2, -0.13, -0.06, 0.01].map(x => ({ p: V(x, -0.01, -0.06), r: [PI / 2, 0, 0] })), 'keys'));
   [0.14, 0.19, 0.24, 0.29].forEach(x => box(pad, 0.016, 0.07, 0.03, M('dark'), x, 0, -0.06));
   A(pad, at(mesh(new THREE.SphereGeometry(0.035, 8, 5), M('red')), 0.075, 0, -0.045)).name = 'TERM_trackball';
+  box(body, 1.5, 0.05, 0.03, M('hazard'), 0, 0.66, -0.485, 0.008).name = 'TERM_stripe';
   const base = A(root, GRP('TERM_arm_base', 0.6, 0.83, -0.02));
   cyl(base, 0.09, 0.07, M('dark'), 0, 0.035, 0); cyl(base, 0.055, 0.05, M('steel'), 0, 0.09, 0);
   const up = A(base, GRP('TERM_arm_upper', 0, 0.1, 0)), elbow = V(0.11, 0.34, 0);

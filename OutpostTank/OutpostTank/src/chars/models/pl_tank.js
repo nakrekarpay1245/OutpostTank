@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { group, mesh, lobe, instanced, matrix, rbox, lathe, forwardLathe, prism, xslab, cyl, torus, makeTrack, wheelGeometry } from '../geo.js';
 import { paint, plain, steel, rubber, stripes, grille, panel, rivet, bore } from '../textures.js';
 
-const SAND = '#B39A72', KHAKI = '#9C8A62', ORANGE = '#C8783A', DARK = '#3A3F44';
+const SAND = '#B09466', KHAKI = '#8F7E54', ORANGE = '#D4702C', DARK = '#343A3F', CREAM = '#D9C596';
 
 export function build() {
   const root = group('PL_TANK');
@@ -30,10 +30,10 @@ export function build() {
     },
   });
   const turretSide = paint('pl_turret_side', {
-    base: SAND, tone: KHAKI, size: 1024,
-    draw: (ctx, s) => orangeBand(ctx, 0, s * 0.54, s, s * 0.24),
+    base: '#BEA474', tone: '#A38F62', size: 1024,
+    draw: (ctx, s) => { orangeBand(ctx, 0, s * 0.52, s, s * 0.28); ctx.fillStyle = 'rgba(240,226,190,0.8)'; ctx.fillRect(0, s * 0.49, s, s * 0.025); },
   });
-  const turretTop = paint('pl_turret_top', { base: SAND, tone: KHAKI, draw: (ctx, s) => orangeBand(ctx, s * 0.06, s * 0.66, s * 0.3, s * 0.08) });
+  const turretTop = paint('pl_turret_top', { base: CREAM, tone: '#C0AC7C', draw: (ctx, s) => orangeBand(ctx, s * 0.06, s * 0.66, s * 0.3, s * 0.08) });
   const small = paint('pl_small', { base: SAND, tone: KHAKI, size: 512, rust: 8 });
   const box = paint('pl_stowage', {
     base: '#A89269', tone: KHAKI,
@@ -81,6 +81,20 @@ export function build() {
   }
   [['PL_hatch_front_right', 0.72, -1.22], ['PL_hatch_front_left', -0.72, -1.22]].forEach(([n, x, z]) =>
     mesh(n, lathe([[0.2, 0], [0.2, 0.035], [0.15, 0.04], [0, 0.095]], 10), small, root, [x, 1.29, z]));
+
+  // ---------------- deck furniture ----------------
+  const lampGlass = plain('pl_lamp', '#F3E3AE', { rust: 0, scratches: 4, wear: false });
+  const wood = plain('pl_wood', '#7A5634', { rust: 0, metal: 0 });
+  for (const [s, sx] of [['L', -1], ['R', 1]]) {
+    mesh(`PL_headlamp_${s}`, cyl(0.105, 0.14, 'z', 10, 0.03), dark, root, [sx * 0.8, 1.33, -1.4]);
+    mesh(`PL_headlamp_lens_${s}`, cyl(0.07, 0.03, 'z', 10), lampGlass, root, [sx * 0.8, 1.33, -1.48]);
+    mesh(`PL_deck_slot_${s}`, rbox(0.2, 0.025, 0.74, 0.01), dark, root, [sx * 0.24, 1.355, 1.44]);
+    mesh(`PL_fender_trim_${s}`, rbox(0.05, 0.05, 3.25, 0.015), dark, root, [sx * 1.48, 1.04, 0.03]);
+  }
+  mesh('PL_shovel_handle', cyl(0.028, 0.78, 'z', 6), wood, root, [-1.36, 1.085, -0.72]);
+  mesh('PL_shovel_blade', rbox(0.19, 0.035, 0.24, 0.012), dark, root, [-1.36, 1.085, -1.17]);
+  mesh('PL_cable_coil', torus(0.15, 0.035, 5, 14).rotateX(Math.PI / 2), dark, root, [1.3, 1.09, -0.72]);
+  mesh('PL_cable_coil_inner', torus(0.085, 0.032, 5, 12).rotateX(Math.PI / 2), dark, root, [1.3, 1.1, -0.72]);
 
   // ---------------- skirts and fenders ----------------
   for (const [s, sx] of [['L', -1], ['R', 1]]) {
@@ -132,6 +146,10 @@ export function build() {
   mesh('PL_turret_hatch_knob', rbox(0.2, 0.035, 0.05, 0.015), dark, turret, [0.22, 0.732, 0.22]);
   mesh('PL_turret_hatch_small', lathe([[0.17, 0], [0.17, 0.035], [0.12, 0.055], [0, 0.065]], 14), small, turret, [-0.27, 0.63, 0.26]);
   mesh('PL_turret_sight', rbox(0.18, 0.1, 0.18, 0.03), khaki, turret, [-0.24, 0.67, -0.28]);
+  mesh('PL_turret_ring', cyl(0.93, 0.09, 'y', 20, 0.02), dark, turret, [0, 0.0, 0]);
+  const orange = plain('pl_emblem', ORANGE, { rust: 4 });
+  for (const sx of [-1, 1]) mesh(`PL_turret_chevron_${sx > 0 ? 'R' : 'L'}`, rbox(0.38, 0.014, 0.11, 0.005), orange, turret, [sx * 0.15, 0.649, -0.47], [0, sx * -0.62, 0]);
+  mesh('PL_periscope', rbox(0.3, 0.06, 0.07, 0.022), dark, turret, [-0.52, 0.655, -0.08], [0, 0.5, 0]);
   mesh('PL_turret_bustle', rbox(1.0, 0.36, 0.28, 0.06), small, turret, [0, 0.23, 0.98]);
   mesh('PL_turret_bustle_grille', rbox(0.66, 0.18, 0.05, 0.02), grilleMat, turret, [0, 0.23, 1.13]);
   mesh('PL_turret_mantlet', rbox(1.14, 0.5, 0.22, 0.06), small, turret, [0, 0.3, -0.96]);

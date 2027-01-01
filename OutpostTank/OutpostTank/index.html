@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outpost Tank — Entegre Repo Önizleme</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#1b1a18;color:#ece6dc;overflow:hidden}
+#view{position:fixed;inset:0}
+header{position:fixed;top:0;left:0;right:0;z-index:10;background:rgba(36,34,30,.92);border-bottom:1px solid #3a362f;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:16px;color:#f0b35a}
+#tabs{display:flex;gap:6px;margin-left:14px}
+#tabs button,#list button,.tbtn{background:#2e2b25;color:#ece6dc;border:1px solid #4a453c;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer}
+#tabs button.on{background:#f0b35a;color:#1b1a18;font-weight:700;border-color:#f0b35a}
+.tbtn.on{background:#8fb8a0;color:#1b1a18;border-color:#8fb8a0}
+.sp{flex:1}
+#list{position:fixed;z-index:9;top:64px;left:10px;display:grid;grid-template-columns:repeat(2,minmax(150px,190px));gap:6px;max-height:calc(100vh - 130px);overflow:auto;padding:8px;background:rgba(27,26,24,.88);border:1px solid #3a362f;border-radius:10px}
+#list button{font-size:12px;padding:6px 8px;text-align:left}
+#list button.on{background:#f0b35a;color:#1b1a18;font-weight:700;border-color:#f0b35a}
+#stats{position:fixed;bottom:0;left:0;right:0;z-index:10;background:rgba(36,34,30,.92);border-top:1px solid #3a362f;padding:8px 16px;font-size:13px;color:#a79f92}
+.hint{font-size:12px;color:#a79f92}
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/", "./vendor/addons/utils/TextureUtils.js": "./src/compat/TextureUtils.js" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<header>
+  <h1>Outpost Tank</h1>
+  <div id="tabs"></div>
+  <div class="sp"></div>
+  <a class="tbtn" id="play" href="./game.html" style="background:#f0b35a;color:#1b1a18;font-weight:700;text-decoration:none">OYUN</a>
+  <button class="tbtn" id="wire">Tel örgü</button>
+  <button class="tbtn" id="anim">Pivot animasyonu</button>
+  <button class="tbtn" id="glb">GLTF indir</button>
+</header>
+<div id="list"></div>
+<div id="stats">yükleniyor…</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

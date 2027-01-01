@@ -1,9 +1,9 @@
 // BOSS-TANK-01. 1 unit = 1 m, forward = -Z, chassis centred on origin.
 import * as THREE from 'three';
 import { V, group, mesh, lobe, instanced, matrix, rbox, lathe, forwardLathe, xslab, cyl, sphere, torus, lensCap, limb, makeTrack, wheelGeometry } from '../geo.js';
-import { paint, plain, steel, eye, rivet, grille, bore } from '../textures.js';
+import { paint, plain, steel, eye, rivet, panel, grille, bore } from '../textures.js';
 
-const BLACK = '#1E2024', EDGE = '#3D4148', CRIMSON = '#7A1F22', BRIGHT = '#A8242A', BANNER = '#6B1D1F', SPIKE = '#4A4E54';
+const BLACK = '#352F30', EDGE = '#6A605C', CRIMSON = '#9C2A26', BRIGHT = '#CC3B2E', BANNER = '#8E2424', SPIKE = '#CDBD95';
 
 export function build() {
   const root = group('BOSS');
@@ -15,9 +15,9 @@ export function build() {
     }
     ctx.globalAlpha = 1;
   };
-  const o = { base: '#4a453f', tone: BLACK, light: EDGE, rustColor: '#5a3422', metal: 0.3 };
+  const o = { base: '#685D55', tone: BLACK, light: EDGE, rustColor: '#5a3422', metal: 0.3 };
   const hull = paint('boss_hull', { ...o, size: 1024, rust: 40, draw: streaks(7) });
-  const armor = paint('boss_armor', { ...o, base: '#57514a', rust: 24, draw: streaks(2) });
+  const armor = paint('boss_armor', { ...o, base: '#7C6B5E', rust: 24, draw: streaks(2) });
   const domeMat = paint('boss_dome', {
     ...o, size: 1024, border: false, rivets: false, rust: 36,
     draw: (ctx, s, R) => {
@@ -29,7 +29,7 @@ export function build() {
     },
   });
   const side = paint('boss_side', {
-    ...o, base: '#59524a', size: 1024, rivets: false, rust: 36,
+    ...o, base: '#7A6A5C', size: 1024, rivets: false, rust: 36,
     draw: (ctx, s, R) => {
       streaks(4)(ctx, s, R);
       ctx.fillStyle = 'rgba(10,9,8,0.6)';
@@ -37,10 +37,10 @@ export function build() {
       for (let i = 0; i < 12; i++) { rivet(ctx, s * (0.08 + i * 0.076), s * 0.12, 15); rivet(ctx, s * (0.08 + i * 0.076), s * 0.86, 15); }
     },
   });
-  const metal = steel('boss_metal', '#4a4844', { rust: 16, rustColor: '#5a3422' });
+  const metal = steel('boss_metal', '#73695E', { rust: 16, rustColor: '#5a3422' });
   const dark = steel('boss_dark', BLACK);
-  const gun = steel('boss_gun', '#48464a', { rust: 14, rustColor: '#5a3422' });
-  const brakeMat = steel('boss_brake', '#4e4a46', { draw: (ctx, s) => { ctx.fillStyle = '#0c0b0b'; for (const u of [0.25, 0.75]) ctx.fillRect(s * u - 36, s * 0.28, 72, s * 0.42); } });
+  const gun = steel('boss_gun', '#6A6468', { rust: 14, rustColor: '#5a3422' });
+  const brakeMat = steel('boss_brake', '#8A6E45', { draw: (ctx, s) => { ctx.fillStyle = '#0c0b0b'; for (const u of [0.25, 0.75]) ctx.fillRect(s * u - 36, s * 0.28, 72, s * 0.42); } });
   const spikeMat = steel('boss_spike', SPIKE, { metal: 0.45, rust: 4 });
   const beltMat = steel('boss_belt', '#2c2a29', { metal: 0.25, rough: 0.8 });
   const linkMat = steel('boss_link', '#4b443d', { metal: 0.25, rough: 0.78, rust: 14 });
@@ -55,7 +55,7 @@ export function build() {
   const vent = paint('boss_vent', { ...o, rivets: true, draw: (ctx, s) => grille(ctx, s * 0.18, s * 0.5, s * 0.64, s * 0.38, 4) });
   const redEye = eye('boss_eye', { rim: '#2A2A2A', iris: '#B01E24', edge: '#5c0f13', pupil: '#190a0a' });
   const cloth = paint('boss_banner', {
-    base: BANNER, tone: '#531417', light: '#843032', metal: 0, rough: 0.85, rust: 0, border: false, rivets: false, wear: false, scratches: 25, side: THREE.DoubleSide,
+    base: BANNER, tone: '#6C191B', light: '#B4423A', metal: 0, rough: 0.85, rust: 0, border: false, rivets: false, wear: false, scratches: 25, side: THREE.DoubleSide,
     draw: (ctx, s, R) => {
       for (let i = 0; i < 26; i++) { ctx.fillStyle = i % 2 ? 'rgba(30,6,6,0.4)' : 'rgba(95,60,35,0.3)'; ctx.beginPath(); ctx.ellipse(R() * s, R() * s, 8 + R() * 40, 10 + R() * 60, 0, 0, 7); ctx.fill(); }
       ctx.strokeStyle = 'rgba(25,4,4,0.85)'; ctx.lineCap = 'round';
@@ -139,6 +139,19 @@ export function build() {
     mesh(`BOSS_banner_strap_${s}`, rbox(0.42, 0.09, 1.0, 0.03), dark, root, [sx * 2.12, 1.74, 0.05]);
     banner(`BOSS_banner_side_${s}`, 0.95, 1.22, root, [sx * 2.335, 1.74, 0.05], sx * Math.PI / 2, s === 'L' ? 1 : 4);
   }
+
+  // crimson war plates, brass bands and a bone crest so the silhouette reads from above
+  const red = plain('boss_red', CRIMSON, { rust: 18, rustColor: '#5a2a1c', size: 512, draw: (ctx, s) => { panel(ctx, s * 0.08, s * 0.08, s * 0.84, s * 0.84, 40, 12); for (const x of [0.17, 0.83]) for (const y of [0.17, 0.83]) rivet(ctx, s * x, s * y, 18); } });
+  const brass = steel('boss_brass', '#C09448', { rust: 8 });
+  for (const [s, sx] of [['L', -1], ['R', 1]]) {
+    mesh(`BOSS_war_plate_${s}`, rbox(0.52, 0.09, 1.25, 0.035, 1), red, root, [sx * 1.93, 1.29, -1.05]);
+    mesh(`BOSS_war_plate_rear_${s}`, rbox(0.52, 0.09, 0.85, 0.035, 1), red, root, [sx * 1.93, 1.29, 1.35]);
+    mesh(`BOSS_shoulder_band_${s}`, torus(1, 0.07, 5, 20).scale(0.46, 0.63, 1), brass, root, [sx * 1.5, 1.78, -0.28]);
+    mesh(`BOSS_tusk_${s}`, lathe([[0.13, 0], [0.11, 0.18], [0.06, 0.44], [0, 0.62]], 8), spikeMat, root, [sx * 0.86, 1.18, -2.4], [-1.25, 0, sx * -0.22]);
+  }
+  instanced('BOSS_crest', lathe([[0.12, 0], [0.09, 0.08], [0, 0.34]], 8), spikeMat, root,
+    [0.75, 1.18, 1.61, 2.0].map((z, i) => matrix([0, 2.14 + 0.66 * Math.sqrt(Math.max(0, 1 - ((z - 1.18) / 1.05) ** 2)) - 0.06, z], [0.25, 0, 0], [1, 1 - i * 0.09, 1])));
+  mesh('BOSS_eye_brow', new THREE.TorusGeometry(0.6, 0.075, 5, 14, Math.PI), brass, root, [0, 1.77, -2.56]);
 
   // front and rear banners
   mesh('BOSS_banner_bar_front', cyl(0.045, 1.55, 'x', 10), metal, root, [0, 1.13, -2.51]);

@@ -50,6 +50,10 @@ export function concrete({ base = '#B8AE9A', cracked = false, stained = false } 
     fill(x, base, 0, 0, s, s);
     blotches(x, s, R, 260, ['rgba(201,192,172,0.22)', 'rgba(148,139,120,0.18)', 'rgba(142,123,98,0.10)'], 8, 60);
     for (let i = 0; i < 1400; i++) dot(x, R() < 0.5 ? 'rgba(110,102,88,0.3)' : 'rgba(225,217,196,0.35)', R() * s, R() * s, R() * 1.8);
+    for (let i = 0; i < 3; i++) fill(x, i === 1 ? 'rgba(255,238,200,0.09)' : 'rgba(96,82,66,0.09)', s * i * 0.33, 0, s * 0.34, s);
+    { const g = x.createLinearGradient(0, 0, 0, s * 0.3); g.addColorStop(0, 'rgba(255,241,208,0.34)'); g.addColorStop(1, 'rgba(255,241,208,0)'); fill(x, g, 0, 0, s, s * 0.3); }
+    drips(x, s, R, 26, 'rgba(92,78,60,0.2)', s * 0.3, () => R() * s * 0.08);
+    for (let i = 0; i < 9; i++) { const a = R() * s, b = R() * s, r = 4 + R() * 9; dot(x, 'rgba(232,220,192,0.65)', a + 2, b + 3, r); dot(x, 'rgba(92,80,62,0.62)', a, b, r * 0.85); }
     // formwork seams and tie dots
     for (const p of [0.34, 0.67]) { fill(x, 'rgba(110,102,88,0.28)', s * p, 0, 2, s); fill(x, 'rgba(225,217,196,0.35)', s * p + 2, 0, 2, s); }
     fill(x, 'rgba(110,102,88,0.2)', 0, s * 0.5, s, 2);
@@ -60,6 +64,7 @@ export function concrete({ base = '#B8AE9A', cracked = false, stained = false } 
     x.lineWidth = 7; x.strokeStyle = 'rgba(221,212,190,0.6)'; x.strokeRect(3, 3, s - 6, s - 6);
     for (let i = 0; i < 46; i++) { const e = R() * s, k = R() < 0.5 ? 4 : s - 4; R() < 0.5 ? dot(x, 'rgba(110,102,88,0.5)', e, k, 2 + R() * 6) : dot(x, 'rgba(110,102,88,0.5)', k, e, 2 + R() * 6); }
     dirtBand(x, s);
+    for (let i = 0; i < 70; i++) { const a = R() * s, b = s - R() * R() * s * 0.13; dot(x, R() < 0.35 ? 'rgba(104,104,58,0.5)' : 'rgba(104,80,54,0.42)', a, b, 3 + R() * 12); }
   });
 }
 
@@ -78,6 +83,14 @@ export function metalPainted({ base = '#6B6E69', hazard = false, corrugated = fa
         fill(x, g, a, 0, s / 24 + 1, s);
       }
     }
+    if (corrugated) {
+      for (const [u, v, w, h, col] of [[0.04, 0.5, 0.25, 0.46, 'rgba(150,92,56,0.5)'], [0.46, 0.03, 0.21, 0.45, 'rgba(225,215,180,0.24)'], [0.71, 0.53, 0.25, 0.43, 'rgba(76,96,92,0.4)']]) {
+        fill(x, col, s * u, s * v, s * w, s * h);
+        x.strokeStyle = 'rgba(30,28,24,0.5)'; x.lineWidth = 3; x.strokeRect(s * u, s * v, s * w, s * h);
+        for (const a of [u + 0.02, u + w - 0.02]) for (const b of [v + 0.03, v + h - 0.03]) dot(x, 'rgba(225,215,190,0.75)', s * a, s * b, 4);
+      }
+      for (let i = 0; i < 5; i++) { const a = R() * s, b = R() * s * 0.7; for (let k = 0; k < 14; k++) dot(x, 'rgba(146,76,36,0.3)', a + (R() - 0.5) * 44, b + (R() - 0.5) * 30, 4 + R() * 14); fill(x, 'rgba(130,68,34,0.28)', a - 8, b, 16, 60 + R() * 110); }
+    }
     if (hazard) {
       x.save(); x.fillStyle = '#1F2022';
       for (let a = -s; a < s * 2; a += s / 3) { x.beginPath(); x.moveTo(a, 0); x.lineTo(a + s / 6, 0); x.lineTo(a + s / 6 - s, s); x.lineTo(a - s, s); x.fill(); }
@@ -91,6 +104,8 @@ export function metalPainted({ base = '#6B6E69', hazard = false, corrugated = fa
       for (let u = 0.04; u < 1; u += 0.115) { const b = s * v + (v > 0.9 ? -12 : 12); dot(x, 'rgba(30,28,24,0.55)', u * s + 1, b + 2, 4); dot(x, 'rgba(215,205,180,0.6)', u * s, b, 3); if (R() < 0.3) fill(x, 'rgba(138,78,43,0.35)', u * s - 2, b, 4, 20 + R() * 60); }
     }
     drips(x, s, R, 18, 'rgba(138,78,43,0.45)', s * 0.28);
+    for (let i = 0; i < 40; i++) { const a = R() * s, b = (R() < 0.5 ? 0.04 : 0.53) * s + R() * 12, r = 2 + R() * 6; dot(x, 'rgba(240,228,198,0.5)', a - 1, b - 2, r); dot(x, 'rgba(70,46,30,0.7)', a, b, r * 0.8); }
+    { const g = x.createLinearGradient(0, 0, 0, s * 0.35); g.addColorStop(0, 'rgba(255,236,196,0.2)'); g.addColorStop(1, 'rgba(255,236,196,0)'); fill(x, g, 0, 0, s, s * 0.35); }
     x.lineWidth = 8; x.strokeStyle = 'rgba(220,210,185,0.28)'; x.strokeRect(4, 4, s - 8, s - 8);
     dirtBand(x, s, '105,70,45');
   });
@@ -138,8 +153,9 @@ export function canvasWeave() {
 // fray: ragged transparent border; net: punched mesh holes
 export function camo({ fray = true, net = false } = {}) {
   return make(`camo|${fray}|${net}`, 512, (x, s, R) => {
-    fill(x, '#6F7248', 0, 0, s, s);
-    blotches(x, s, R, 190, ['#546046', '#3E4A34', '#6B5B3C', '#96905C', '#7A5A3A'], 14, 42);
+    fill(x, '#79774F', 0, 0, s, s);
+    blotches(x, s, R, 74, ['#656844', '#59603F', '#85744E', '#99905F'], 24, 66);
+    for (let i = 0; i < 260; i++) line(x, R() < 0.5 ? 'rgba(190,175,115,0.4)' : 'rgba(48,50,30,0.35)', 3, [[R() * s, R() * s], [R() * s * 0.06 + R() * s, R() * s]].map((p, k, q) => k ? [q[0][0] + 14, q[0][1] + (R() - 0.5) * 14] : p));
     for (let a = 0; a < s; a += 9) { fill(x, 'rgba(40,40,20,0.16)', a, 0, 2, s); fill(x, 'rgba(220,210,160,0.1)', 0, a, s, 2); }
     if (net) { x.globalCompositeOperation = 'destination-out'; for (let a = 6; a < s; a += 18) for (let b = 6; b < s; b += 18) fill(x, '#000', a, b, 4, 4); x.globalCompositeOperation = 'source-over'; }
     if (fray) {
@@ -172,7 +188,7 @@ export function diamondMesh() {
   return make('diamond', 1024, (x, s, R) => {
     x.clearRect(0, 0, s, s);
     const nx = 22, ny = 16, cw = s / nx, ch = s / ny, sag = u => Math.sin(u / s * Math.PI) * 9;
-    for (const [c, w, off] of [['#4A4E4F', 11, 2], ['#8F9593', 6, 0]]) for (let i = -ny; i <= nx + ny; i++) for (const dir of [1, -1]) {
+    for (const [c, w, off] of [['#7d827c', 10, 2], ['#cdd0c4', 5.5, 0]]) for (let i = -ny; i <= nx + ny; i++) for (const dir of [1, -1]) {
       const pts = [];
       for (let k = 0; k <= 32; k++) { const b = k / 32 * s, a = i * cw + dir * b / ch * cw; pts.push([a + off, b + sag(a) + off]); }
       line(x, c, w, pts);

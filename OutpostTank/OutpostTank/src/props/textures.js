@@ -183,18 +183,26 @@ export function rubber() {
   });
 }
 
+// leaf clumps painted in a top-to-bottom light gradient: canvas top = crown (v = 1)
 export function foliage({ base = '#5C6B44', light = '#8f9558', needle = false } = {}) {
   return tex(`leaf${base}${needle}`, (g, r) => {
-    fill(g, base);
-    blotches(g, r, 60, '#39462e', 14, 50, 0.6);
-    const cols = needle ? [light, '#6B7A4C', '#46573a'] : ['#6B7A4C', light, '#8A7A4E', '#465436', '#a59a60'];
-    for (let i = 0; i < (needle ? 260 : 420); i++) {
-      const x = r() * S, y = r() * S, a = needle ? 1.57 + (r() - 0.5) * 0.7 : r() * 6.28, l = needle ? 30 + r() * 30 : 17 + r() * 14, w = needle ? 6 : l * 0.55;
-      g.save(); g.translate(x, y); g.rotate(a);
-      g.fillStyle = cols[(r() * cols.length) | 0]; g.beginPath(); g.ellipse(0, 0, l, w, 0, 0, 7); g.fill();
-      line(g, [[-l * 0.7, 0], [l * 0.7, 0]], '#d2cc8a', 2, 0.3); g.restore();
+    fill(g, '#4c5a36');
+    const mid = [base, '#6B7A4C', '#617042'], high = [light, '#939a52', '#7f8c4c'], low = ['#4b5a35', '#52623a', base];
+    const count = needle ? 520 : 300;
+    for (let i = 0; i < count; i++) {
+      const y = (i / count) * (S + 40) - 20 + (r() - 0.5) * 46, x = r() * S;
+      const h = y / S + (r() - 0.5) * 0.34;
+      const set = needle ? (h > 0.68 ? high : h > 0.35 ? mid : low) : h < 0.34 ? high : h < 0.68 ? mid : low;
+      const a = needle ? 1.57 + (r() - 0.5) * 0.6 : 1.1 + (r() - 0.5) * 1.6, l = needle ? 24 + r() * 26 : 24 + r() * 16, w = needle ? 7 : l * 0.56;
+      for (const dx of [-S, 0, S]) {
+        if (x + dx < -60 || x + dx > S + 60) continue;
+        g.save(); g.translate(x + dx, y); g.rotate(a);
+        g.fillStyle = 'rgba(30,40,22,0.32)'; g.beginPath(); g.ellipse(6, -4, l, w, 0, 0, 7); g.fill();
+        g.fillStyle = set[i % 3]; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(0, -w * 1.5, l, 0); g.quadraticCurveTo(0, w * 1.5, -l, 0); g.fill();
+        line(g, [[-l * 0.7, 0], [l * 0.6, 0]], '#e3d98c', 2, h < 0.5 ? 0.22 : 0.08); g.restore();
+      }
     }
-    bake(g, 1.1);
+    bake(g, 0.5);
   });
 }
 
@@ -212,10 +220,11 @@ export function bark({ base = '#7a5c40', dark = '#3b2a1e' } = {}) {
 
 export function stone() {
   return tex('stone', (g, r) => {
-    fill(g, '#a9987c');
-    for (let y = 30; y < S; y += 55 + r() * 45) { const pts = [0, 128, 256, 384, 512].map(x => [x, y + (x % 512 ? (r() - 0.5) * 34 : 0)]); line(g, pts, r() < 0.5 ? '#c9b894' : '#8a795f', 14 + r() * 24, 0.55); }
-    blotches(g, r, 80, '#8a7c66', 8, 40, 0.35); blotches(g, r, 40, '#d6c8a4', 8, 30, 0.4); blotches(g, r, 500, '#6E6658', 1, 4, 0.6);
-    for (let i = 0; i < 8; i++) crack(g, r, r() * S, r() * S, r() * 6, 4 + r() * 5, '#5b4f40');
+    fill(g, '#93846e');
+    for (let y = 20; y < S; y += 44 + r() * 40) { const pts = [0, 128, 256, 384, 512].map(x => [x, y + (x % 512 ? (r() - 0.5) * 44 : 0)]); line(g, pts, r() < 0.5 ? '#ad9c80' : '#6f6253', 12 + r() * 26, 0.6); }
+    blotches(g, r, 80, '#766a58', 8, 40, 0.45); blotches(g, r, 40, '#c2b190', 8, 34, 0.5); blotches(g, r, 40, '#7c7a4c', 10, 30, 0.45); blotches(g, r, 500, '#524a3e', 1, 4, 0.6);
+    for (let i = 0; i < 9; i++) crack(g, r, r() * S, r() * S, r() * 6, 4 + r() * 5, '#453b30');
+    scratches(g, r, 60, '#d9caa8', 20, 0.5);
     dirtBand(g, r, 0.22); bake(g);
   });
 }

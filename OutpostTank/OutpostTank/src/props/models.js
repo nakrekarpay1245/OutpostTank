@@ -5,7 +5,7 @@ import * as T from './textures.js';
 const PI = Math.PI, HALF = PI / 2;
 const steel = () => M(T.metalPainted({ base: '#6d6c67', rust: 1.3, dirt: false }), { metal: 0.4, rough: 0.65 });
 const darkSteel = () => M(T.metalPainted({ base: '#3F454B', rust: 0.8, rivets: false, dirt: false }), { metal: 0.4, rough: 0.65 });
-const rustSteel = () => M(T.metalPainted({ base: '#605550', rust: 2, rivets: false }), { metal: 0.35, rough: 0.7 });
+const rustSteel = () => M(T.metalPainted({ base: '#55595e', rust: 0.25, rivets: false, dirt: false }), { metal: 0.35, rough: 0.55 });
 const woodM = (o) => M(T.wood(o), { rough: 0.85 });
 const trimWood = () => woodM({ planks: 1, base: '#765637', vertical: false });
 const rubberM = () => M(T.rubber(), { rough: 0.9 });
@@ -53,6 +53,8 @@ export function buildJersey01() {
   // three feet leave the two forklift notches of the concept
   for (const [x, w] of [[-0.82, 0.36], [0, 0.72], [0.82, 0.36]]) A(g, RB(w, 0.11, 0.6, 0.025, con), [x, 0.055, 0], null, 'JERSEY_base');
   const iron = M('#6E4A34', { rough: 0.7, metal: 0.35 });
+  const warn = M(T.metalPainted({ base: '#C9762E', rust: 0.8, rivets: false, dirt: false }), { rough: 0.7, metal: 0.2 });
+  for (const x of [-0.5, 0.5]) A(g, RB(0.2, 0.055, 0.29, 0.012, warn), [x, 0.79, 0], null, 'JERSEY_paint');
   for (const x of [-0.66, 0.66]) A(g, mesh(new THREE.TorusGeometry(0.07, 0.019, 5, 8, PI), iron), [x, 0.775, 0], null, 'JERSEY_rebar');
   return ground(g);
 }
@@ -139,7 +141,7 @@ function crateFrame(g, edgeMat, iron, rivetMat) {
 }
 export function buildCrate01() {
   const g = root('ENV-CRATE-01');
-  const side = woodM({ planks: 6 }), top = woodM({ planks: 6, vertical: false }), front = woodM({ planks: 6, mark: true });
+  const side = woodM({ planks: 6, base: '#A67A48' }), top = woodM({ planks: 6, vertical: false, base: '#B38A56' }), front = woodM({ planks: 6, mark: true, base: '#A67A48' });
   A(g, RB(0.9, 0.9, 0.9, 0.04, [side, top, front]), [0, 0.5, 0], null, 'CRATE_body');
   crateFrame(g, trimWood(), steel(), darkSteel());
   return ground(g);
@@ -212,17 +214,46 @@ export function buildTire01() {
 }
 
 // ---------------- M9 / M10 trees ----------------
-function blob(mat, r, sy, seed, geo = new THREE.IcosahedronGeometry(1, 1)) {
-  const p = geo.attributes.position, n = geo.attributes.normal, v = new THREE.Vector3();
+// soft canopy clump: a lumpy icosahedron with radial normals plus leaf sprigs that break up the outline
+function blob(mat, r, sy, seed, geo = new THREE.IcosahedronGeometry(1, 1), sprigs = 14) {
+  r *= 0.79; // sprigs make up the difference, footprint stays as before
+  const src = geo.index ? geo.toNonIndexed() : geo;
+  const p = src.attributes.position, uv0 = src.attributes.uv, v = new THREE.Vector3();
+  const pos = [], nor = [], uv = [];
+  const put = (q, n, u, w) => { pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z); uv.push(u, w); };
+  const lump = (d) => 1 + 0.2 * Math.sin(d.x * 7 + seed) * Math.sin(d.y * 8 + seed * 2) + 0.15 * Math.sin(d.z * 11 + d.x * 5 + seed);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize();
-    const k = 1 + 0.17 * Math.sin(v.x * 7 + seed) * Math.sin(v.y * 8 + seed * 2) + 0.12 * Math.sin(v.z * 11 + v.x * 5 + seed);
-    n.setXYZ(i, v.x, v.y / sy, v.z);
-    p.setXYZ(i, v.x * r * k, v.y * r * k * sy, v.z * r * k);
+    const k = lump(v) * r, n = new THREE.Vector3(v.x, v.y / sy, v.z).normalize();
+    put(new THREE.Vector3(v.x * k, v.y * k * sy, v.z * k), n, uv0.getX(i), uv0.getY(i));
   }
-  geo.normalizeNormals();
-  return mesh(geo, mat);
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < sprigs; i++) { // golden-spiral placement, skipping the hidden underside
+    const y = 0.95 - (i / sprigs) * 1.35, a = i * 2.39996 + seed, c = Math.sqrt(Math.max(0, 1 - y * y));
+    const d = new THREE.Vector3(Math.cos(a) * c, y, Math.sin(a) * c);
+    const k = lump(d) * r, at = new THREE.Vector3(d.x * k, d.y * k * sy, d.z * k);
+    const t1 = new THREE.Vector3().crossVectors(d, up).normalize(), t2 = new THREE.Vector3().crossVectors(d, t1).normalize();
+    const tip = at.clone().addScaledVector(d, r * 0.34).addScaledVector(t2, r * 0.2);
+    const base = [0, 1, 2].map((j) => at.clone().addScaledVector(d, -r * 0.1)
+      .addScaledVector(t1, Math.cos(j * 2.094) * r * 0.24).addScaledVector(t2, Math.sin(j * 2.094) * r * 0.24));
+    const vv = Math.min(0.95, Math.max(0.1, 0.55 + y * 0.45)), u = (i * 0.37) % 0.8;
+    const mid = at.clone().addScaledVector(d, -r * 0.1);
+    for (let j = 0; j < 3; j++) {
+      let A1 = base[j], B1 = base[(j + 1) % 3];
+      const face = new THREE.Vector3().crossVectors(B1.clone().sub(A1), tip.clone().sub(A1));
+      if (face.dot(A1.clone().add(B1).add(tip).divideScalar(3).sub(mid)) < 0) [A1, B1] = [B1, A1];
+      const n = d.clone().addScaledVector(up, 0.4).normalize();
+      put(A1, n, u, vv - 0.1); put(B1, n, u + 0.2, vv - 0.05); put(tip, n, u + 0.1, Math.min(1, vv + 0.14));
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return mesh(out, mat);
 }
+// fixed recentring (not bounds-derived) so pivot origins stay exactly where gameplay and tools expect them
+const settle = (g, x, y, z) => { g.children.forEach(o => o.position.sub(new THREE.Vector3(x, y, z))); return g; };
 function roots(g, mat, name) {
   for (let i = 0; i < 5; i++) {
     const a = i / 5 * PI * 2 + 0.4, c = Math.cos(a), s = Math.sin(a), len = 0.46 + (i % 2) * 0.14;
@@ -247,8 +278,8 @@ export function buildTree01() {
   up([[0.05, 2.0, 0], [-0.15, 2.3, -0.3], [-0.35, 2.52, -0.55]], 0.05, 0.02, 3, 5);
   const leaves = [M(T.foliage({ base: '#6B7A4C', light: '#b0a562' }), { rough: 0.9 }), M(T.foliage(), { rough: 0.9 })];
   [[0.04, 3.63, 0, 0.56], [-1.17, 2.9, 0.1, 0.55], [1.17, 2.76, -0.1, 0.54], [-0.7, 3.48, -0.35, 0.5], [0.78, 3.43, 0.35, 0.5], [0.2, 2.88, 0.72, 0.43], [-0.4, 2.55, -0.65, 0.42]]
-    .forEach(([x, y, z, r], i) => A(canopy, blob(leaves[i % 2], r, 0.68, i * 1.7 + 1), local([x, y, z]), [0, i, 0], 'TREE_foliage'));
-  return ground(g);
+    .forEach(([x, y, z, r], i) => A(canopy, blob(leaves[i % 2], r, 0.7, i * 1.7 + 1), local([x, y, z]), [0, i, 0], 'TREE_foliage'));
+  return settle(g, 0.032, -0.039, 0.041);
 }
 
 export function buildTree02() {
@@ -307,7 +338,7 @@ export function buildScrap01() {
 // ---------------- M13 toolbox ----------------
 export function buildToolbox01() {
   const g = root('ENV-TOOLBOX-01');
-  const red = M(T.metalPainted({ base: '#9c4635', rivets: false }), { rough: 0.68, metal: 0.3 }), iron = steel(), dark = darkSteel();
+  const red = M(T.metalPainted({ base: '#C0503A', rivets: false }), { rough: 0.68, metal: 0.3 }), iron = steel(), dark = darkSteel();
   A(g, BAR(0.6, 0.035, 0.3, red), [0, 0.018, 0], null, 'TOOLBOX_base');
   for (const z of [-0.138, 0.138]) A(g, BAR(0.6, 0.155, 0.03, red), [0, 0.095, z], null, 'TOOLBOX_body');
   for (const x of [-0.285, 0.285]) A(g, BAR(0.26, 0.155, 0.03, red), [x, 0.095, 0], [0, HALF, 0], 'TOOLBOX_body');
@@ -329,36 +360,36 @@ export function buildBush01() {
   const g = root('ENV-BUSH-01'), body = A(g, GRP('BUSH_body'));
   const leaves = [M(T.foliage(), { rough: 0.9 }), M(T.foliage({ base: '#6B7A4C', light: '#b0a562' }), { rough: 0.9 })];
   [[0, 0.43, 0, 0.35], [-0.27, 0.25, 0.04, 0.27], [0.28, 0.27, -0.02, 0.28], [0.04, 0.23, -0.25, 0.26], [-0.05, 0.25, 0.27, 0.26], [0.17, 0.52, 0.11, 0.22]]
-    .forEach(([x, y, z, r], i) => A(body, blob(leaves[i % 2], r, 0.86, i * 2.1, new THREE.SphereGeometry(1, 7, 5)), [x, y, z], [0, i, 0]));
+    .forEach(([x, y, z, r], i) => A(body, blob(leaves[i % 2], r * 1.04, 0.86, i * 2.1, new THREE.SphereGeometry(1, 7, 5), 11), [x, y - (y < 0.4 ? 0.06 : 0.03), z], [0, i, 0]));
   const twig = M('#8A7A4E', { rough: 0.9 });
   for (const p of [[[-0.2, 0.3, 0], [-0.4, 0.55, -0.1], [-0.46, 0.72, -0.08]], [[0.2, 0.3, 0.05], [0.42, 0.48, 0.15], [0.5, 0.62, 0.14]], [[0, 0.5, -0.1], [-0.08, 0.72, -0.2], [0, 0.8, -0.26]]])
     A(g, TUBE(p, [0.018, 0.006], twig, { seg: 2, rad: 3 }), null, null, 'BUSH_twig');
-  return ground(g);
+  return settle(g, 0.019, -0.027, 0.041);
 }
 
 // ---------------- M15 rock ----------------
 export function buildRock01() {
   const g = root('ENV-ROCK-01');
-  let geo = new THREE.SphereGeometry(1, 16, 12);
-  const p = geo.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    let k = 1 + 0.16 * Math.sin(v.x * 3.1 + 1) * Math.sin(v.y * 4.3 + 2) + 0.11 * Math.sin(v.z * 5.2 + v.x * 2.5) + 0.05 * Math.sin(v.y * 9 + v.z * 7);
-    // soft facet planes give the boulder a chunky read
-    for (const n of [[0.7, 0.6, -0.4], [-0.8, 0.2, -0.55], [-0.2, 0.9, 0.4], [0.5, 0.1, 0.85]]) {
-      const d = (v.x * n[0] + v.y * n[1] + v.z * n[2]) / Math.hypot(...n);
-      if (d > 0.76) k *= 1 - (d - 0.76) * 0.7;
+  const mat = M(T.stone(), { rough: 0.9 });
+  // chunky faceted boulder with two companions: flat facets catch the low sun
+  const boulder = (detail, sx, sy, sz, seed, name, pos, ry) => {
+    const geo = new THREE.IcosahedronGeometry(1, detail);
+    const p = geo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).normalize();
+      let k = 1 + 0.2 * Math.sin(v.x * 3.1 + seed) * Math.sin(v.y * 4.3 + seed * 2) + 0.16 * Math.sin(v.z * 5.2 + v.x * 2.5 + seed);
+      for (const n of [[0.7, 0.6, -0.4], [-0.8, 0.3, -0.5], [-0.2, 0.95, 0.35], [0.5, 0.1, 0.85]]) {
+        const d = (v.x * n[0] + v.y * n[1] + v.z * n[2]) / Math.hypot(...n);
+        if (d > 0.7) k *= 1 - (d - 0.7) * 0.75;
+      }
+      p.setXYZ(i, v.x * k * sx, Math.max(v.y * k * sy, -sy * 0.45), v.z * k * sz);
     }
-    p.setXYZ(i, v.x * k * 0.6, Math.max(v.y * k * 0.575, -0.32), v.z * k * 0.56);
-  }
-  geo.computeVertexNormals();
-  const n = geo.attributes.normal; // weld the normals along the UV seam
-  for (let row = 0; row <= 12; row++) {
-    const a = row * 17, b = a + 16;
-    v.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
-    n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z);
-  }
-  A(g, mesh(geo, M(T.stone(), { rough: 0.9 })), [0, 0.3, 0], null, 'ROCK_body');
+    geo.computeVertexNormals(); // non-indexed: flat facets
+    A(g, mesh(geo, mat), pos, [0, ry, 0], name);
+  };
+  boulder(1, 0.55, 0.6, 0.54, 1.3, 'ROCK_body', [-0.06, 0.27, 0.02], 0.4);
+  boulder(0, 0.27, 0.28, 0.27, 4.1, 'ROCK_chip', [0.38, 0.12, 0.3], 1.9);
+  boulder(0, 0.18, 0.17, 0.2, 2.7, 'ROCK_chip', [0.21, 0.07, -0.43], 0.7);
   return ground(g);
 }
 

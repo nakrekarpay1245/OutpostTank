@@ -1,5 +1,6 @@
 // Canvas texture generators shared by all models. No emissive maps anywhere.
 import * as THREE from 'three';
+import { stylize } from './shade.js';
 
 function rng(seedText) {
   let h = 2166136261;
@@ -105,6 +106,20 @@ export function paint(key, o) {
     r.strokeStyle = grey(Math.min(1, rough + 0.14)); r.lineWidth = 2;
     r.beginPath(); r.moveTo(x, y); r.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); r.stroke();
   }
+  if (wear && border) { // chipped paint along the panel edges: dark primer with a bright bare-metal lip
+    const m = size * 0.05;
+    for (let i = 0; i < 46; i++) {
+      const e = m + R() * (size - 2 * m), k = R() < 0.5 ? m : size - m, flip = R() < 0.5, x = flip ? e : k, y = flip ? k : e;
+      const rr = size * (0.006 + R() * R() * 0.022);
+      ctx.fillStyle = 'rgba(255,240,212,0.5)'; ragged(ctx, x - rr * 0.25, y - rr * 0.3, rr * 1.15, R);
+      ctx.fillStyle = 'rgba(52,36,24,0.72)'; ragged(ctx, x, y, rr, R);
+    }
+  }
+  { // soft painted light: a warm bloom up-left, cool falloff down-right
+    const g = ctx.createLinearGradient(0, 0, size * 0.75, size);
+    g.addColorStop(0, 'rgba(255,226,170,0.14)'); g.addColorStop(0.5, 'rgba(255,226,170,0)'); g.addColorStop(1, 'rgba(36,26,46,0.16)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  }
   if (wear) {
     ctx.fillStyle = 'rgba(255,236,200,0.14)';
     for (let i = 0; i < 90; i++) ragged(ctx, R() * size, R() < 0.5 ? R() * size * 0.06 : size - R() * size * 0.06, size * 0.012, R);
@@ -115,7 +130,7 @@ export function paint(key, o) {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const roughnessMap = new THREE.CanvasTexture(rc);
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-  const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: metal });
+  const mat = stylize(new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: metal * 0.6 }), 'unit');
   mat.name = key;
   if (side) mat.side = side;
   cache.set(key, mat);

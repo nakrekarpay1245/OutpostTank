@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { group, mesh, lobe, instanced, matrix, rbox, lathe, forwardLathe, xslab, cyl, torus, lensCap, makeTrack, wheelGeometry } from '../geo.js';
 import { paint, plain, steel, rubber, eye, stripes, rivet, panel, bore } from '../textures.js';
 
-const BODY = '#4B5560', ORANGE = '#D08A2E', BLACK = '#1F1F1F', RED = '#B0362D', TIP = '#7A2B24';
+const BODY = '#66737F', ORANGE = '#E69A2E', BLACK = '#26221F', RED = '#C93A2C', TIP = '#EBDDB6';
 
 export function build() {
   const root = group('D4');
   const hull = paint('d4_hull', { base: BODY, size: 1024, rust: 34 });
   const faceFront = paint('d4_face', {
-    base: '#56616c', rust: 10,
+    base: '#75838f', rust: 10,
     draw: (ctx, s) => {
       // smile line (canvas is stretched 0.7 x 0.4 across the panel)
       ctx.strokeStyle = '#161a1f'; ctx.lineWidth = 17; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -17,7 +17,7 @@ export function build() {
       ctx.lineTo(s * 0.57, s * 0.8); ctx.quadraticCurveTo(s * 0.63, s * 0.79, s * 0.66, s * 0.69); ctx.stroke();
     },
   });
-  const faceSide = paint('d4_face_side', { base: '#56616c', rivets: false });
+  const faceSide = paint('d4_face_side', { base: '#75838f', rivets: false });
   const fender = paint('d4_fender', {
     base: BODY, size: 1024, border: false, rivets: false, rust: 24,
     draw: (ctx, s) => {
@@ -27,9 +27,9 @@ export function build() {
     },
   });
   const hazard = paint('d4_hazard', { base: BODY, rivets: false, rust: 4, draw: (ctx, s) => { stripes(ctx, s * 0.12, s * 0.12, s * 0.76, s * 0.76, ORANGE, BLACK, 72); panel(ctx, s * 0.12, s * 0.12, s * 0.76, s * 0.76, 20, 18); } });
-  const box = paint('d4_box', { base: '#515b66', rust: 10 });
-  const dark = steel('d4_dark', '#343a42');
-  const metal = steel('d4_metal', '#606973');
+  const box = paint('d4_box', { base: '#6E7A86', rust: 10 });
+  const dark = steel('d4_dark', '#424a54');
+  const metal = steel('d4_metal', '#7C8792');
   const red = plain('d4_red', RED, { rust: 5, rustColor: '#5e241c', draw: (ctx, s) => { ctx.fillStyle = TIP; ctx.fillRect(0, s * 0.16, s, s * 0.06); ctx.fillStyle = '#2b100d'; ctx.fillRect(0, s * 0.9, s, s * 0.1); } });
   const tip = plain('d4_tip', TIP, { rust: 3 });
   const lamp = eye('d4_lamp', { rim: '#20242a', iris: '#F2E9C8', edge: '#8d866b' });

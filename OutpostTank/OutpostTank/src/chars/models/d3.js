@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { V, group, mesh, rbox, lathe, forwardLathe, cyl, sphere, torus, lensCap, limb } from '../geo.js';
 import { paint, plain, steel, eye, rivet, bore } from '../textures.js';
 
-const SHELL = '#9A5A35', SEAM = '#6E3F24', RUSTV = '#B56C3C', PETROL = '#3F4A52', LEG = '#5C6470';
+const SHELL = '#B0653A', SEAM = '#5E3520', RUSTV = '#D98C4C', PETROL = '#566874', LEG = '#75828F';
 
 export function build() {
   const root = group('D3');
@@ -11,7 +11,7 @@ export function build() {
 
   // Plates painted in a top-down azimuthal layout: centre hexagon, two rings.
   const shellMat = paint('d3_shell', {
-    base: SHELL, tone: '#84492a', light: RUSTV, size: 1024, border: false, rivets: false, rust: 0, scratches: 80,
+    base: SHELL, tone: '#94502c', light: RUSTV, size: 1024, border: false, rivets: false, rust: 0, scratches: 80,
     draw: (ctx, s, R) => {
       for (let i = 0; i < 90; i++) {
         ctx.fillStyle = [RUSTV, '#7d4526', '#8b6a55', '#c07a45'][i % 4]; ctx.globalAlpha = 0.28;
@@ -41,7 +41,7 @@ export function build() {
     },
   });
   const lipMat = paint('d3_lip', {
-    base: '#935433', tone: SEAM, border: false, rivets: false, rust: 14, rustColor: RUSTV,
+    base: '#C29152', tone: SEAM, border: false, rivets: false, rust: 14, rustColor: RUSTV,
     draw: (ctx, s) => {
       for (let i = 0; i < 12; i++) {
         ctx.fillStyle = '#3d2413'; ctx.fillRect((i / 12) * s, 0, 8, s);

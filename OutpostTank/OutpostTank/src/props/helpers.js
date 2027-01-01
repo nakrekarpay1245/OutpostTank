@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roughnessFrom } from './textures.js';
+import { stylize } from '../chars/shade.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const matCache = new Map();
@@ -9,10 +10,10 @@ const matCache = new Map();
 export function M(t, { rough = 0.82, metal = 0, roughMap = true } = {}) {
   const key = `${t.uuid || t}|${rough}|${metal}|${roughMap}`;
   if (!matCache.has(key)) {
-    const p = { metalness: metal, roughness: rough };
+    const p = { metalness: metal * 0.7, roughness: rough };
     if (t.isTexture) { p.map = t; if (roughMap) { p.roughnessMap = roughnessFrom(t.image, rough); p.roughness = 1; } }
     else p.color = new THREE.Color(t);
-    matCache.set(key, new THREE.MeshStandardMaterial(p));
+    matCache.set(key, stylize(new THREE.MeshStandardMaterial(p), 'prop'));
   }
   return matCache.get(key);
 }

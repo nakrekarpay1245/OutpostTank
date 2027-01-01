@@ -160,3 +160,32 @@ All sound is synthesised with WebAudio and starts after the first input. To use 
 `main` loop/camera/lights · `config` · `state` `save` · `input` (drive schemes) · `tank` (physics) `tankmodel` (visual) `tankkit` (upgrade parts) `trails` `tankhud` `preview` · `world` collisions, gates, destructibles · `meshutil` draw-call merging · `zones` `enemies` `boss` · `combat` · `fx` · `economy` `upgrades` · `hud` + `ui.css` · `sfx` `music`.
 
 `game.html?debug` exposes `window.__game` (`tick(seconds)`, `draw()`), used for scripted testing.
+
+## Modelling Touch
+
+**Before:** flat pale sand with confetti gravel, rust-coloured camp blobs and a cream crater ring; robots and boss read as small dark shapes.
+**After:** layered earth with ruts and pebbles, height-shaded craters, slab aprons, contact shading on every asset, and robots identifiable from above. Layout, collision code, ids and pivot names are unchanged.
+
+**Rebuilt**
+- Ground and decals (`map/textures.js`): dirt, cracked mud, gravel, road, apron, crater, grass. The old stamps were the weakest part of the frame.
+- Rock (faceted boulder + two chips, 352 → 120 tris), leaf canopies (leaf sprigs break up the outline), foliage and stone paint.
+
+**Upgraded**
+- `chars/shade.js` (new): albedo contact darkening, warm tops, mottling on statics, edge lift and a warm bounce fill on faces away from the sun. Shader-only, no emissive material, no extra triangles.
+- Characters: brighter palettes and chipped paint; tank deck furniture, turret ring and chevrons; D1 crown and beacon; D2 roof hatch and antenna; boss crimson plates, brass, bone tusks and crest.
+- Buildings: weathered concrete, patched corrugated roofs, calmer camo, lighter chain link, teal shop terminal, occasional wall repairs.
+- Props: dark steel hedgehogs, marked jersey barriers, brighter crates and toolbox.
+
+**Triangles** (every instance counted, without shadow pass): chars ≈ 80k, buildings ≈ 197k, props ≈ 124k, map ≈ 9k, total ≈ 411k (was 456k by the same count). Walls 1156 → ≈ 900 and fence 1226 → 914 through lighter barbed wire and posts. Textures stay ≤ 1024 px and cached.
+
+**Verified** in headless Chromium (software GL): desktop driving, camp combat, boss wake-up, shop turntable, touch lever, viewer tabs, no console errors; root names and pivots compared with the previous build; scene asset counts identical (173 wall pieces, 70 placed, 170 scatter).
+**Not verified:** frame rate on real desktop or mobile GPUs; the dish, searchlight, terminal arm and death/turret throw were not watched in motion. Ground painting adds about 1 s of load on the test machine.
+
+**Deviations** (`[own]` = self-initiated)
+- [own] Shared shading layer, including the bounce fill that compensates for the protected game lighting.
+- [own] Wall repair patches, buttresses and hazard bands on some modules; shop terminal recoloured teal.
+- [own] New silhouette parts: D1 is ≈ 0.12 m and D2 ≈ 0.27 m taller (footprints unchanged, D2 within BOUNDS height +10%).
+- [own] Tree and bush outlines are up to ≈ 8% wider than before.
+- `ENV-CAMO-01` lowest vertex is at y = 0.076; it was already so before this pass and was left.
+- The brief's 248 placement figure was not reproduced by my count; before and after counts are identical.
+- [own] Added a Vite/React host (`src/App.tsx`) that bundles the game into one `dist/index.html`, using npm `three@0.160.0` there; the static `game.html` still uses `vendor/`.

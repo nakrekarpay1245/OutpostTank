@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { V, group, mesh, lobe, instanced, matrix, rbox, lathe, cyl, sphere, torus, lensCap, limb, makeTrack, wheelGeometry } from '../geo.js';
 import { paint, plain, steel, rubber, eye, rivet, grille, roundRect } from '../textures.js';
 
-const GREY = '#4A5560', DARKER = '#3A434C', RED = '#A8432F', RUST = '#7A4A2A';
+const GREY = '#60707E', DARKER = '#46525E', RED = '#C9492F', RUST = '#8A5230';
 
 export function build() {
   const root = group('D1');
@@ -21,7 +21,7 @@ export function build() {
       for (let i = 0; i < 16; i++) { rivet(ctx, i * s / 16 + 12, s * 0.09, 8); rivet(ctx, i * s / 16 + 12, s * 0.91, 8); }
     },
   });
-  const lid = plain('d1_lid', '#515C66', { ...o, rust: 30 });
+  const lid = plain('d1_lid', '#768593', { ...o, rust: 30 });
   const metal = steel('d1_metal', '#5A636C', o);
   const darkM = steel('d1_dark', DARKER, o);
   const rim = steel('d1_rim', '#6B737A', { ...o, metal: 0.45 });
@@ -37,7 +37,7 @@ export function build() {
       for (const r of [0.34, 0.14]) { ctx.beginPath(); ctx.arc(s / 2, s / 2, s * r, 0, 7); ctx.stroke(); }
     },
   });
-  const saw = steel('d1_sawsteel', '#6E6A66', {
+  const saw = steel('d1_sawsteel', '#A9A59B', {
     metal: 0.48, rust: 16,
     draw: (ctx, s) => { ctx.strokeStyle = 'rgba(30,28,26,0.6)'; ctx.lineWidth = 14; for (const r of [0.36, 0.24]) { ctx.beginPath(); ctx.arc(s / 2, s / 2, s * r, 0, 7); ctx.stroke(); } },
   });
@@ -48,6 +48,13 @@ export function build() {
   // ---------------- body ----------------
   mesh('D1_body', lathe([[0, 0.45], [0.35, 0.45], [0.405, 0.465], [0.44, 0.5], [0.45, 0.54], [0.45, 1.23], [0.44, 1.275], [0.4, 1.3], [0, 1.3]], 16, true), body, root);
   mesh('D1_lid', lathe([[0.43, 1.245], [0.47, 1.25], [0.485, 1.285], [0.47, 1.32], [0.43, 1.33], [0.42, 1.365], [0.36, 1.43], [0.25, 1.48], [0, 1.51]], 14), lid, root);
+
+  const crown = plain('d1_crown', RED, { rust: 10 }), amber = plain('d1_amber', '#F2A532', { rust: 0, scratches: 5 });
+  mesh('D1_crown_ring', torus(0.365, 0.036, 5, 20).rotateX(Math.PI / 2), crown, root, [0, 1.43, 0]);
+  mesh('D1_crown_cap', lathe([[0.2, 1.485], [0.2, 1.52], [0.16, 1.535], [0, 1.54]], 14), crown, root);
+  mesh('D1_beacon', lathe([[0.075, 1.53], [0.075, 1.575], [0.05, 1.615], [0, 1.63]], 10), amber, root);
+  instanced('D1_lid_rivets', lobe(0.045, 0.035, 0.045), crown, root,
+    Array.from({ length: 8 }, (_, i) => matrix([Math.cos(i * 0.785) * 0.47, 1.335, Math.sin(i * 0.785) * 0.47])));
 
   const rig = group('D1_eye_rig', root, [0, 0.93, -0.45]);
   mesh('D1_eye_mount', cyl(0.205, 0.12, 'z', 16, 0.025), darkM, rig, [0, 0, -0.015]);

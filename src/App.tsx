@@ -1,10 +1,14 @@
 import { useEffect, useRef } from "react";
-// The game itself is framework-free and lives in OutpostTank/ (also runnable via OutpostTank/game.html).
-import { startGame } from "../OutpostTank/src/game/main.js";
-import "../OutpostTank/src/game/ui.css";
+import "../OutpostTank/OutpostTank/src/game/ui.css";
+import { startGame } from "../OutpostTank/OutpostTank/src/game/main.js";
 
 export default function App() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => startGame(ref.current!), []);
-  return <div ref={ref} />;
+  const host = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !host.current) return;
+    started.current = true; // the game owns its loop; never start it twice
+    startGame(host.current);
+  }, []);
+  return <div ref={host} className="fixed inset-0 overflow-hidden" />;
 }

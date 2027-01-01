@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { group, mesh, instanced, matrix, rbox, lathe, forwardLathe, prism, cyl, sphere, torus, lensCap, limb, wheelGeometry } from '../geo.js';
 import { paint, plain, steel, eye, rivet, panel, bore } from '../textures.js';
 
-const BLUE = '#2F3E55', PANEL = '#26324A', ORANGE = '#C46A2B', CREAM = '#E2D8B8', TRIM = '#5C6470';
+const BLUE = '#466083', PANEL = '#374B6B', ORANGE = '#DB7A2C', CREAM = '#EBE0BC', TRIM = '#737D8A';
 
 export function build() {
   const root = group('D2');
   const o = { tone: PANEL };
   const body = paint('d2_body', { base: BLUE, ...o, size: 1024, rivets: false, rust: 26 });
   const front = paint('d2_front', { base: PANEL, draw: (ctx, s) => { ctx.fillStyle = 'rgba(10,14,24,0.5)'; ctx.fillRect(0, s * 0.63, s, 7); } });
-  const back = paint('d2_backpanel', { base: '#34455E', rust: 8 });
+  const back = paint('d2_backpanel', { base: '#4A6084', rust: 8 });
   const orange = paint('d2_orange', {
     base: ORANGE, rivets: false, rust: 16,
     draw: (ctx, s) => { for (const x of [0.11, 0.89]) for (const y of [0.11, 0.89]) rivet(ctx, s * x, s * y, 22); },
@@ -19,7 +19,7 @@ export function build() {
   const trim = steel('d2_trim', TRIM, { draw: (ctx, s) => { rivet(ctx, s / 2, s / 2, 42); panel(ctx, 40, 40, s - 80, s - 80, 40, 12); } });
   const metal = steel('d2_metal', TRIM);
   const dark = steel('d2_dark', '#3A3F44');
-  const armM = steel('d2_arm', '#3d4b61');
+  const armM = steel('d2_arm', '#55688A');
   const ammo = paint('d2_ammo', { base: '#636b78', tone: PANEL, rust: 10 });
   const tyre = plain('d2_tyre', '#3A3F44', { metal: 0.1, rough: 0.84 });
   const hub = steel('d2_hub', '#4d535b', {
@@ -35,6 +35,12 @@ export function build() {
   const rect = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
   const capGeo = prism(rect(0.76, 0.66), [[0.03, 1.405], [0, 1.43], [0, 1.47], [0.085, 1.545], [0.12, 1.56]], { corner: 0.09 });
   mesh('D2_top_cap', capGeo, [cream, cream], root);
+
+  mesh('D2_roof_hatch', rbox(0.34, 0.05, 0.3, 0.02), orange, root, [0, 1.575, 0.04]);
+  mesh('D2_roof_handle', rbox(0.16, 0.035, 0.035, 0.012), dark, root, [0, 1.615, 0.04]);
+  for (let i = 0; i < 3; i++) mesh(`D2_roof_slot_${i + 1}`, rbox(0.3, 0.014, 0.035, 0.006), dark, root, [0, 1.562, 0.22 + i * 0.065]);
+  mesh('D2_antenna', cyl(0.016, 0.22, 'y', 5), dark, root, [-0.24, 1.66, 0.2]);
+  mesh('D2_antenna_tip', sphere(0.045, 8, 6), orange, root, [-0.24, 1.78, 0.2]);
 
   const cm = [];
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) cm.push(matrix([x * 0.357, 0.97 + y * 0.357, z * 0.325]));
