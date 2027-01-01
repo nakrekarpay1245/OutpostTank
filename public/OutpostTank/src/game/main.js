@@ -20,7 +20,7 @@ import { LAYOUT } from '../map/layout.js';
 export function startGame(container) {
   const touch = isTouchDevice();
   const root = document.createElement('div');
-  root.className = `ot${touch ? ' touch' : ''}`;
+  root.className = `fk${touch ? ' fk-touch' : ''}`;
   container.appendChild(root);
 
   const state = createState();
@@ -69,12 +69,15 @@ export function startGame(container) {
   const combat = game.combat = createCombat(scene, game);
   const economy = game.economy = createEconomy(scene, game);
 
+  const terminal = LAYOUT.placements.find(p => p.id === 'ENV-TERM-01');
   const hud = createHud(root, {
-    state, touch,
+    state, touch, zones: zones.zones, terminal,
     actions: {
       interact: () => interact(),
       closeShop: () => { sfx.play('click'); closeShop(); },
       resume: () => { sfx.play('click'); setPaused(false); },
+      help: () => { sfx.play('click'); hud.openBrief(); },
+      briefDone: () => { sfx.play('click'); endBriefing(); },
       settings: () => { sfx.play('click'); setPaused(true); },
       buy: id => {
         const before = player.stats.maxHp;
@@ -84,13 +87,18 @@ export function startGame(container) {
         player.stats.maxHp > before && (player.hv += 1.5);
         player.hp = Math.min(player.stats.maxHp, player.hp + player.stats.maxHp - before);
         boss.rescale();
-        sfx.play('buy'); hud.renderShop(id);
+        sfx.play('buy'); hud.bought(id);
       },
-      mute: key => { state.settings[key] = !state.settings[key]; audio.apply(AUDIO.musicRatio); state.persist(); sfx.play('click'); hud.renderMenu(); },
-      haptics: () => { state.settings.haptics = !state.settings.haptics; state.persist(); game.haptic(30); hud.renderMenu(); },
+      mute: key => { state.settings[key] = !state.settings[key]; audio.apply(AUDIO.musicRatio); state.persist(); sfx.play('click'); hud.syncMenu(); },
+      choose: id => {
+        const [key, value] = id.split(':');
+        if (key === 'haptics') { state.settings.haptics = value === 'true'; state.persist(); game.haptic(30); }
+        else { state.settings[key] = value; state.persist(); if (key === 'shadows') applyShadowSetting(); }
+        sfx.play('click'); hud.syncMenu();
+      },
       setting: (key, value) => {
         state.settings[key] = value; state.persist();
-        if (key === 'shadows') applyShadowSetting(); else if (key !== 'camera') audio.apply(AUDIO.musicRatio);
+        audio.apply(AUDIO.musicRatio);
       },
     },
   });
@@ -103,7 +111,11 @@ export function startGame(container) {
       state.settings.camera = state.settings.camera === 'follow' ? 'north' : 'follow'; state.persist();
       hud.toast(state.settings.camera === 'follow' ? 'Kamera: araç takip' : 'Kamera: sabit (kuzey)');
     },
-    onPause: code => { if (state.shopOpen) { if (code === 'Escape') closeShop(); } else setPaused(!state.paused); },
+    onPause: code => {
+      if (state.shopOpen) { if (code === 'Escape') closeShop(); }
+      else if (hud.briefing) endBriefing();
+      else setPaused(!state.paused);
+    },
     onFirstGesture: () => {
       if (audio.unlock()) { audio.apply(AUDIO.musicRatio); sfx.init(); music.start(); }
       else audio.resume();
@@ -122,6 +134,11 @@ export function startGame(container) {
   function setPaused(p) {
     state.paused = p; controls.clear(); sfx.engine(0, false);
     if (p) hud.openMenu(); else hud.closeMenu();
+  }
+  /** the first-run briefing holds the game until it is dismissed */
+  function endBriefing() {
+    state.settings.briefed = true; state.persist();
+    hud.closeBrief(); setPaused(false);
   }
 
   // ---------- events ----------
@@ -155,13 +172,12 @@ export function startGame(container) {
   game.onBossDead = (x, z) => {
     economy.drop(x, z, BOSS.dropGold, BOSS.dropPieces, BOSS.coinLife);
     state.balance += BOSS.bankedBonus; state.persist();
-    hud.toast(`Boss yok edildi! Kasaya +${BOSS.bankedBonus}`, 'amber');
+    hud.toast(`Muhafız yok edildi! Kasaya +${BOSS.bankedBonus}`, 'amber');
   };
   game.onCoin = n => hud.coin(player.pos.x, player.pos.z, n);
   world.onGate = gate => game.sfxAt('gate', gate.x, gate.z);
 
   // ---------- terminal hint: a pulsing ground ring while an upgrade is affordable ----------
-  const terminal = LAYOUT.placements.find(p => p.id === 'ENV-TERM-01');
   const hintRing = new THREE.Mesh(new THREE.RingGeometry(1.65, 1.95, 48).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: '#ffc860', transparent: true, depthWrite: false, toneMapped: false, fog: false }));
   hintRing.position.set(terminal.x, 0.13, terminal.z); hintRing.renderOrder = 14; hintRing.visible = false;
@@ -291,16 +307,23 @@ export function startGame(container) {
     } else beat = 0;
   }
 
+  /** what the zone strip says: { kind (icon), title, note, alive/total (robot pips) } or null */
   function status() {
     if (boss.state === 'dead' && Math.hypot(player.pos.x - boss.home.x, player.pos.z - boss.home.z) < boss.zoneRadius + 14)
-      return boss.waiting ? 'Krater kıpırdanıyor — <b>geri çekil</b>' : `Krater sessiz — <b>${Math.ceil(boss.quiet)} s</b>`;
+      return boss.waiting ? { kind: 'warn', title: 'Krater kıpırdanıyor', note: 'Geri çekil' } : { kind: 'clock', title: 'Krater sessiz', note: `${Math.ceil(boss.quiet)} sn` };
     const zone = zones.near(player.pos.x, player.pos.z);
-    if (zone?.wipeTimer > 0) return `Bölge temizlendi — <b>${Math.ceil(zone.wipeTimer)} s</b>`;
-    if (economy.parked) return player.hp < player.stats.maxHp ? 'Hangarda — <b>onarılıyor</b>' : affordable(state) ? 'Yükseltme hazır — <b>terminale git</b>' : 'Hangarda — <b>kasa güvende</b>';
-    if (zone) return `${zone.name} — <b>${zone.members.filter(e => e.alive).length}/${zone.members.length}</b>`;
-    return '';
+    if (zone?.wipeTimer > 0) return { kind: 'clock', title: 'Bölge temizlendi', note: `${Math.ceil(zone.wipeTimer)} sn` };
+    if (economy.parked) {
+      if (player.hp < player.stats.maxHp) return { kind: 'hangar', title: 'Hangarda', note: 'Onarılıyor' };
+      return affordable(state) ? { kind: 'wrench', title: 'Yükseltme hazır', note: 'Terminale git' } : { kind: 'hangar', title: 'Hangarda', note: 'Kasa güvende' };
+    }
+    if (zone) {
+      const alive = zone.members.filter(e => e.alive).length;
+      return { kind: 'robot', title: zone.name, note: `${alive}/${zone.members.length}`, alive, total: zone.members.length };
+    }
+    return null;
   }
-  const view = { camera, player, camYaw: 0, screen: { x: 0, y: 0, w: 1, h: 1 }, home: PLAYER.respawn, target: null, prompt: '', status: '', boss: null, units: game.units, respawn: 0 };
+  const view = { camera, player, camYaw: 0, screen: { x: 0, y: 0, w: 1, h: 1 }, home: PLAYER.respawn, target: null, prompt: '', status: null, goal: null, boss: null, units: game.units, respawn: 0 };
   const projected = new THREE.Vector3();
   function render(dt) {
     world.update(dt, state.time, player.pos, state.shopOpen);
@@ -312,7 +335,7 @@ export function startGame(container) {
     view.camYaw = camYaw;
     view.respawn = Math.max(0, Math.min(1, dead / PLAYER.deathDelay));
     view.target = combat.target;
-    view.prompt = !state.shopOpen && !state.paused && nearTerminal() ? 'Mağaza' : '';
+    view.prompt = !state.shopOpen && !state.paused && nearTerminal() ? 'Atölyeyi aç' : '';
     view.status = status();
     view.boss = boss.alive && (boss.state === 'aggro' || boss.state === 'return') ? boss : null;
     hud.update(dt, view);
@@ -351,7 +374,8 @@ export function startGame(container) {
 
   resize(); snapCamera(); applyShadowSetting();
   raf = requestAnimationFrame(frame);
-  if (totalLevels(state.levels) === 0 && state.balance === 0) hud.toast('Robot avla, altını hangara getir, güçlen', 'amber');
+  // brand-new players get the briefing first
+  if (!state.settings.briefed && totalLevels(state.levels) === 0 && state.balance === 0) { state.paused = true; hud.openBrief(); }
 
   if (new URLSearchParams(location.search).has('debug')) {
     window.__game = Object.assign(game, {

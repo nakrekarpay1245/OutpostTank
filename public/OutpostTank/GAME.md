@@ -14,6 +14,19 @@ python3 -m http.server 8081
 
 Fight → collect gold → bank it in the hangar → upgrade at the terminal → challenge the crater boss → it returns stronger → repeat.
 
+## UI Touch
+
+**Design direction:** "field kit" — chamfered olive-steel plates that echo the low-poly facets, bone-coloured condensed lettering,
+hazard amber and rust, equipment-tag cards. It should read as army hardware left in the dust, with amber reserved for things you can act on.
+
+**What changed** (interface rebuilt from zero; `tankhud.js` removed, `hud.js` and `ui.css` rewritten):
+
+- HUD: speed dial, vitals plate, kasa counter, boss bar, zone strip with robot pips, toasts, named target reticle, low-armour and turbo screen effects.
+- Atölye: 3×3 rack with the selected part's turntable, before → after stats, missing-gold amount on disabled buttons, "Takıldı!" stamp.
+- Mola: sliders with percentages and mute, segmented shadow / camera / vibration buttons, control reference, "Nasıl oynanır?".
+- First run: a briefing that holds the game (stored as `settings.briefed`), then a three-step objective tracker with an arrow, until the first upgrade.
+- Death: lost cargo versus safe balance, countdown, fade-in at the hangar. Boot screen while models build.
+
 ## Controls
 
 The two schemes are separate: touch devices get only the on-screen controls, pointer devices only the keyboard.
@@ -25,7 +38,7 @@ The two schemes are separate: touch devices get only the on-screen controls, poi
 | Brake / skid | Space | FREN |
 | Turbo | Shift | TURBO |
 | Camera: follow ↔ north-fixed | C, or settings | settings |
-| Shop (at the terminal) | E | "Mağaza" button |
+| Workshop (at the terminal) | E, then 1–9 to pick a part | "Atölyeyi aç" button |
 | Zoom | mouse wheel | — |
 | Pause / settings | Esc, P or gear | gear |
 
@@ -62,9 +75,10 @@ the camera closes in, a bar counts down the respawn and the screen fades in at t
 
 Gold bars stacked at the back show how full the hold is.
 
-**HUD**: vehicle cluster (top-down schematic with live turret and track motion, speed, state, segmented armour with damage ghost,
-gun reload, turbo, cargo, nine module levels; compact card on touch), incoming-fire wedges around the tank, a pointer to the hangar
-when the hold is full or armour is below 30 %. The workshop has a draggable 3D turntable that paints the next level's parts amber.
+**HUD**: speed dial (km/h, turbo arc, live hull/turret schematic) and vitals plate (armour with damage ghost, cargo, gun reload, nine module
+levels); on touch a compact copy sits top-left, away from the thumbs. Incoming-fire arcs around the tank. An off-screen arrow points to
+the hangar when the hold is full or armour is below 30 %, otherwise (until the first upgrade) to the current objective. The workshop has a
+draggable 3D turntable that paints the next level's parts amber.
 
 **Track marks** (`trails.js`): one ribbon per track in a 3200-quad ring buffer (one draw call), darker on loose ground and in skids,
 fading out in the shader after 26 s. D1, D4 and the boss leave ribbons; D2 and D3 leave footprints.
@@ -157,7 +171,7 @@ All sound is synthesised with WebAudio and starts after the first input. To use 
 
 ## Code map (`src/game/`)
 
-`main` loop/camera/lights · `config` · `state` `save` · `input` (drive schemes) · `tank` (physics) `tankmodel` (visual) `tankkit` (upgrade parts) `trails` `tankhud` `preview` · `world` collisions, gates, destructibles · `meshutil` draw-call merging · `zones` `enemies` `boss` · `combat` · `fx` · `economy` `upgrades` · `hud` + `ui.css` · `sfx` `music`.
+`main` loop/camera/lights · `config` · `state` `save` · `input` (drive schemes) · `tank` (physics) `tankmodel` (visual) `tankkit` (upgrade parts) `trails` `preview` · `world` collisions, gates, destructibles · `meshutil` draw-call merging · `zones` `enemies` `boss` · `combat` · `fx` · `economy` `upgrades` · `hud` `dash` `shop` `menu` `guide` `icons` `dom` + `ui.css` · `sfx` `music`.
 
 `game.html?debug` exposes `window.__game` (`tick(seconds)`, `draw()`), used for scripted testing.
 

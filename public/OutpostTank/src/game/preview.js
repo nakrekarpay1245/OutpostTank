@@ -6,7 +6,7 @@ import { createTankModel } from './tankmodel.js';
 export function createPreview() {
   let renderer = null, scene, camera, view, spin, key = '', angle = 2.4, drag = null, zoom = 7;
   const canvas = document.createElement('canvas');
-  canvas.className = 'ot-turntable';
+  canvas.className = 'fk-turntable';
   canvas.setAttribute('aria-label', 'Tank önizlemesi (döndürmek için sürükle)');
   canvas.addEventListener('pointerdown', e => { drag = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ } });
   canvas.addEventListener('pointermove', e => { if (drag !== null) { angle += (e.clientX - drag) * 0.012; drag = e.clientX; } });
@@ -23,8 +23,8 @@ export function createPreview() {
     camera = new THREE.PerspectiveCamera(34, 1, 0.5, 60);
     view = createTankModel();
     spin = new THREE.Group(); spin.add(view.model); scene.add(spin);
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(3.7, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4a4338', roughness: 0.95 }));
-    const rim = new THREE.Mesh(new THREE.RingGeometry(3.55, 3.7, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#C8783A', roughness: 0.8 }));
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(3.7, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4a4430', roughness: 0.95 }));
+    const rim = new THREE.Mesh(new THREE.RingGeometry(3.55, 3.7, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffb62e', roughness: 0.8 }));
     pad.position.y = -0.02; rim.position.y = -0.01; scene.add(pad, rim);
   }
 
@@ -46,7 +46,7 @@ export function createPreview() {
       const pr = renderer.getPixelRatio();
       if (canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr)) renderer.setSize(w, h, false);
       camera.aspect = w / h; camera.updateProjectionMatrix();
-      const fit = zoom * Math.max(1, 1.45 / camera.aspect);
+      const fit = zoom * 1.08 * Math.max(1, 1.45 / camera.aspect);
       camera.position.set(0, fit * 0.62, fit * 0.85); camera.lookAt(0, 0.7, 0);
       if (drag === null) angle += dt * 0.45;
       spin.rotation.y = angle;

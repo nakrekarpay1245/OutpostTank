@@ -92,7 +92,7 @@ export function createBoss(scene, state) {
 
       // wake-up and retreat are announced once, on the change
       if (this.state === 'aggro' && was === 'idle') { game.sfx('warning'); game.toast('Krater muhafızı uyandı!', 'danger'); fx.shake = Math.max(fx.shake, 0.5); }
-      if (this.state === 'return' && was === 'aggro' && player.alive) game.toast('Boss geri çekiliyor — merkezde zırhı yenilenir');
+      if (this.state === 'return' && was === 'aggro' && player.alive) game.toast('Muhafız geri çekiliyor — merkezde zırhı yenilenir');
 
       let goalX = this.pos.x, goalZ = this.pos.z, speed = 0;
       if (this.state === 'aggro') {

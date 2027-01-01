@@ -28,7 +28,7 @@ export function createInput(root, { touch, onInteract, onPause, onCamera, onFirs
   if (!touch) {
     on(window, 'keydown', e => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) { if (e.code !== 'Escape') return; }
-      if (e.code === 'Space' && e.target.closest?.('.ot-overlay')) return; // Space still presses menu buttons
+      if (e.code === 'Space' && e.target.closest?.('.fk-overlay')) return; // Space still presses menu buttons
       if (DRIVE.includes(e.code)) { keys.add(e.code); e.preventDefault(); }
       else if (e.code === 'KeyE' && !e.repeat) onInteract();
       else if (e.code === 'KeyC' && !e.repeat) onCamera();
@@ -36,7 +36,7 @@ export function createInput(root, { touch, onInteract, onPause, onCamera, onFirs
     });
     on(window, 'keyup', e => keys.delete(e.code));
     on(root, 'wheel', e => {
-      if (e.target.closest?.('.ot-overlay')) return;
+      if (e.target.closest?.('.fk-overlay')) return;
       e.preventDefault();
       zoom = Math.min(CAMERA.zoomMax, Math.max(CAMERA.zoomMin, zoom * Math.exp(e.deltaY * 0.0011)));
     }, { passive: false });
@@ -46,7 +46,7 @@ export function createInput(root, { touch, onInteract, onPause, onCamera, onFirs
 
   /** one-axis floating control; value in -1..1 (throttle: up = +1, steer: right = +1) */
   function axis(zoneSel, baseSel, vertical) {
-    const zone = root.querySelector(zoneSel), base = root.querySelector(baseSel), knob = base.querySelector('.ot-knob');
+    const zone = root.querySelector(zoneSel), base = root.querySelector(baseSel), knob = base.querySelector('.fk-knob');
     const R = TANK.touchTravel;
     const s = { id: null, origin: 0, value: 0 };
     const release = () => {
@@ -90,10 +90,10 @@ export function createInput(root, { touch, onInteract, onPause, onCamera, onFirs
     return s;
   }
 
-  const lever = touch && axis('.ot-zone-l', '.ot-lever', true);
-  const pad = touch && axis('.ot-zone-r', '.ot-steer', false);
-  const brakeBtn = touch && hold('.ot-btn-brake');
-  const boostBtn = touch && hold('.ot-btn-boost');
+  const lever = touch && axis('.fk-zone-l', '.fk-lever', true);
+  const pad = touch && axis('.fk-zone-r', '.fk-steer', false);
+  const brakeBtn = touch && hold('.fk-btn-brake');
+  const boostBtn = touch && hold('.fk-btn-boost');
 
   const clear = () => { keys.clear(); releases.forEach(f => f()); };
   on(window, 'blur', clear);

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Outpost Tank</title>
+<meta name="theme-color" content="#1b1812">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./src/game/ui.css">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#c4b49c}#game{position:fixed;inset:0}</style>
@@ -13,9 +14,14 @@
 </head>
 <body>
 <div id="game"></div>
+<div class="boot" id="boot" role="status"><b>Outpost <span>Tank</span></b><i></i>Yükleniyor</div>
 <script type="module">
 import { startGame } from './src/game/main.js';
-startGame(document.getElementById('game'));
+// let the boot screen paint before the models are built
+setTimeout(() => {
+  startGame(document.getElementById('game'));
+  document.getElementById('boot').remove();
+}, 30);
 </script>
 </body>
 </html>
