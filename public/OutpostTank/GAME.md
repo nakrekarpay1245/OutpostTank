@@ -97,21 +97,60 @@ fading out in the shader after 26 s. D1, D4 and the boss leave ribbons; D2 and D
 - **Gold**: pickup pitch climbs with a streak, `+N` adds up, the hangar counter rolls to its new value.
 - **Hangar / terminal**: green motes and a chime while repairing; when an upgrade is affordable the terminal gets a pulsing ground ring and the hangar says so.
 
+## Level Touch
+
+18 zones / 63 robots (was 7 / 19). Difficulty is read from composition, not labels: saws near home, burst robots further out,
+turtles and rocket robots at the edges. Distances are from the hangar.
+
+```
+                              N (-Z)
+  Yıkık kale ····················  KRATER (boss)  ···················· Cephanelik ★
+              Kuzeybatı kampı      Kaplumbağa          Kuzeydoğu kampı
+  Batı nöbet hattı               ┌───────────────┐
+              Batı kampı         │  üs  (hangar) │  Doğu kampı
+                                 └───────────────┘              Doğu nöbet hattı
+              Batı çayırı      Güney            Güney            Doğu çukuru
+                              hurdalığı        talimgâhı
+  Testere yuvası                  Güney yolu pususu                  Roket mevzii
+                              S (+Z)
+```
+
+| Ring | Zone (distance) | Robots | Why go there |
+|---|---|---|---|
+| Inside walls | Radar avlusu (39 m) | D1 D1 | first shots, almost no risk |
+| | Kuzeydoğu devriyesi (38 m) | D1 D2 | first taste of gunfire |
+| Welcome ≤ 55 m | Güney talimgâhı (50 m) | D1 D1 D2 | easy starter, short notice range |
+| | Güney hurdalığı (52 m) | D1 D1 D1 | easy starter, short notice range |
+| | Kaplumbağa yuvası (55 m) | D3 | lone turtle on the crater road |
+| Frontier 55–75 m | Batı kampı (64 m) | D1 D2 D2 D2 | burst-fire line |
+| | Doğu kampı (65 m) | D1 D1 D4 | first rocket robot, weak escort |
+| | Doğu çukuru (66 m) | D3 D1 D1 | turtle with saw screen |
+| | Batı çayırı (67 m) | D1 D1 D2 D2 | mixed skirmish |
+| Deep 75–100 m | Kuzeybatı / Kuzeydoğu kampı (77 m) | D1 D1 D3 / D1 D3 D2 D4 | unchanged compositions |
+| | Güney yolu pususu (78 m) | D1 D1 D2 D2 | ambush on the south road |
+| | Doğu / Batı nöbet hattı (90 / 99 m) | D2 D2 D4 / D2 D2 D2 D3 | long open sight lines |
+| Corners > 100 m | Testere yuvası SW (105 m) | D1×6 D4 | swarm with a prize in the middle |
+| | Roket mevzii SE (105 m) | D4 D4 D2 D1 | 44 gold, rockets aim ahead |
+| | Yıkık kale NW (120 m) | D3 D3 D3 D4 | 44 gold, a slow wall of armour |
+| | **Cephanelik NE ★** (120 m) | D4 D4 D4 D3 D2 | **71 gold: richest and meanest** |
+
+**Hot zones and why.** The four corners are off every road, so nobody stumbles into them. Cephanelik pays the most and punishes the most:
+wide notice range (21 m), rockets and shells aimed ahead of a moving tank, and a rocket robot that returns every 30 s. Red barrels stand
+in both eastern corners and the south-west one: shoot them next to robots, but do not stand by them. Rewards per robot are unchanged
+(1 / 3 / 8 / 20); a corner pays more only because it holds more of the expensive robots, and the cargo hold (20) and the drive home limit the income.
+
+**Per-zone data** (`camps` in `src/map/layout.js`): `aggro` (notice range, default 18 m), `lead` (0–1, how far D3/D4 aim ahead),
+`dressing` (landmark props, solid; containers block sight). `ENV` props only, so no extra gold comes from dressing.
+
+**Boss pacing.** The HP ladder is unchanged. Rocket volleys now grow with the fight: 3 rockets above 66 % HP, 4 above 33 %, then 5
+(announced). Cannon lead 0.95 → 0.90, so changing direction pays a little more.
+
 ## Zones
 
-| Zone | Robots | Radius |
-|---|---|---|
-| Batı kampı | D1, D2, D2, D4 | 9 |
-| Kuzeybatı kampı | D1, D1, D3 | 9 |
-| Doğu kampı | D2, D4, D1 | 9 |
-| Kuzeydoğu kampı | D1, D3, D2, D4 | 9 |
-| Kaplumbağa yuvası | D3 | 5 |
-| Radar avlusu (inside walls) | D1, D2 | 6 |
-| Kuzeydoğu devriyesi (inside walls) | D1, D2 | 6 |
-| Krater | boss | 16 |
+Robot lists are in the table above.
 
 - Idle robots pick a random point in their zone every 6–10 s.
-- **Aggro/chase** while you are within 18 m of that robot **and** within zone radius + 10 m of the zone centre. Otherwise it walks home and heals fully on arrival. A robot shot from outside the leash (your ring can reach past it) is **provoked**: it fights back from the edge of its leash for 4 s after the last hit, then walks home and heals. (It used to stand still, which made every camp and the turtle free to farm.)
+- **Aggro/chase** while you are within the zone's notice range (18 m default; 14–15 m at the starter zones, 20–21 m at corners) of that robot **and** within zone radius + 10 m of the zone centre. Otherwise it walks home and heals fully on arrival. A robot shot while it has not noticed you (from outside the leash, or from beyond a short notice range) is **provoked**: it fights back, never further than the edge of its leash, for 4 s after the last hit, then walks home and heals. (It used to stand still, which made every camp and the turtle free to farm.)
 - **Respawn**: one kill → that robot returns after 30 s. Whole zone killed → empty for 150 s, then all return together.
   A returning robot digs out of the ground (0.9 s, no attacking meanwhile) and waits while you are within 9 m of its spot; a wiped camp waits until every spot is clear.
 - **Telegraphs**: a "!" and chirp when a robot notices you; D3 and D4 charge a glow at the muzzle (0.55 / 0.45 s) before each shot (the first shot of a fight therefore lands that much later; cadence is unchanged).
@@ -127,7 +166,7 @@ fading out in the shader after 26 s. D1, D4 and the boss leave ribbons; D2 and D
 
 ## Boss
 
-HP = 2200 × (1 + 0.08 × upgrade levels bought) × (1 + 0.15 × boss kills). Wakes when you come within 20 m of the crater centre (or shoot it from within 31 m), never goes further than 31 m out, returns and heals. Twin cannons lead your movement; a 5-rocket volley marks red circles (stand still, or keep going straight, and you get hit). Death: chain explosions, 150 gold on the ground (kept 5 min; cargo limit applies, so it takes trips), +25 straight to the balance, 5 minutes of quiet. Waking and retreating are announced. After the quiet time it digs out again, but not while you are within 8 m of the crater rim. The boss is alive again after a page reload.
+HP = 2200 × (1 + 0.08 × upgrade levels bought) × (1 + 0.15 × boss kills). Wakes when you come within 20 m of the crater centre (or shoot it from within 31 m), never goes further than 31 m out, returns and heals. Twin cannons lead your movement; a rocket volley (3, then 4, then 5 as its HP drops) marks red circles (stand still, or keep going straight, and you get hit). Death: chain explosions, 150 gold on the ground (kept 5 min; cargo limit applies, so it takes trips), +25 straight to the balance, 5 minutes of quiet. Waking and retreating are announced. After the quiet time it digs out again, but not while you are within 8 m of the crater rim. The boss is alive again after a page reload.
 
 ## Upgrades
 
@@ -154,7 +193,7 @@ Gameplay numbers are in `src/game/config.js`:
 | `PLAYER` | top speed, hull circles, suspension, recoil, weapon, repair, spawn points |
 | `TANK` | drivetrain, steering, grip, turbo, ramming, thumb travel |
 | `CAMERA` | tilt, zoom limits, follow, heading follow, speed zoom, portrait framing |
-| `ENEMIES`, `ZONES` | robot stats; aggro, leash, respawn, interior zones |
+| `ENEMIES`, `ZONES` | robot stats; aggro, leash, respawn, interior zones, track-mark range |
 | `BOSS` | HP ladder, weapons, leash, drops |
 | `ECONOMY`, `COSTS`, `UPGRADES` | gold, magnet, destructibles, prices |
 | `FX`, `LIGHT`, `DEGRADE`, `AUDIO` | pool caps, hit-stop, wreck smoke, shadows, quality ladder, mix |

@@ -88,6 +88,14 @@ export function createWorld(scene) {
   }
   // fences: one compacted mesh each (cheap, still individually removable)
   for (const c of colliders) if (c.kind === 'fence') compact(c.obj);
+  // zone landmarks (layout data): solid like any other prop, merged with the rest of the static map
+  for (const camp of LAYOUT.camps) for (const [id, dx, dz, rotDeg] of camp.dressing ?? []) {
+    const obj = buildAsset(id), x = camp.x + dx, z = camp.z + dz, [w, d, h] = BOUNDS[id];
+    obj.position.set(x, 0, z); obj.rotation.y = THREE.MathUtils.degToRad(rotDeg);
+    root.add(obj);
+    box(x, z, w, d, rotDeg, { kind: 'prop', blocks: h >= 2.4 });
+    statics.push(obj);
+  }
   mergeStatic(statics, root);
 
   // big scatter (trees, pines, rocks) is solid and indestructible

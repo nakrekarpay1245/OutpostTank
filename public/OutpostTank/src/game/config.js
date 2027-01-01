@@ -55,18 +55,21 @@ export const ZONES = {
   windup: { heavy: 0.55, rocket: 0.45 }, // s of visible charge before the big shots
   returnGhostAfter: 14, // s: a robot still not home by then walks straight through obstacles
   campRadius: 9, turtleRadius: 5,
-  interior: [
-    { name: 'Radar avlusu', x: 31, z: -13, r: 6, robots: ['EN-D1', 'EN-D2'] },
-    { name: 'Kuzeydoğu devriyesi', x: 20, z: -22, r: 6, robots: ['EN-D1', 'EN-D2'] },
+  interior: [ // inside the walls: the first fights of a new save, so mostly saws
+    { name: 'Radar avlusu', x: 31, z: -13, r: 6, aggro: 15, robots: ['EN-D1', 'EN-D1'] },
+    { name: 'Kuzeydoğu devriyesi', x: 20, z: -22, r: 6, aggro: 15, robots: ['EN-D1', 'EN-D2'] },
   ],
-  campNames: ['Batı kampı', 'Kuzeybatı kampı', 'Doğu kampı', 'Kuzeydoğu kampı'],
+  fxRange: 48,                // m: robots further from you than this leave no track marks (keeps the trail ring for what you see)
 };
 
 export const BOSS = {
   hp: 2200, hpPerUpgrade: 0.08, hpPerKill: 0.15,
   aggroRadius: 20, chasePad: 15, patrolRadius: 4, speed: 2.6, keep: 11, turnRate: 1.4, turretRate: 1.8, radius: 2.7,
-  range: 24, cannonDamage: 9, lead: 0.95, cannonInterval: 2.4, cannonSpeed: 22, cannonSplash: 2.2,
-  volleyInterval: 9, volleyCount: 5, volleyDelay: 1.25, volleySpread: 5.5, volleyDamage: 16, volleyRadius: 2.4,
+  range: 24, cannonDamage: 9, lead: 0.9, cannonInterval: 2.4, cannonSpeed: 22, cannonSplash: 2.2,
+  volleyInterval: 9,
+  // rockets per volley by remaining boss HP: the opening teaches the pattern, the full salvo arrives late
+  volleyPhases: [{ above: 0.66, count: 3 }, { above: 0.33, count: 4 }, { above: 0, count: 5 }],
+  volleyDelay: 1.25, volleySpread: 5.5, volleyDamage: 16, volleyRadius: 2.4,
   spawnClear: 8, rise: 1.8,     // waits until you are this far outside the crater rim, then digs out
   dropGold: 150, dropPieces: 15, bankedBonus: 25, quietTime: 300, coinLife: 300,
 };
@@ -79,7 +82,8 @@ export const ECONOMY = {
   gateOpenDist: 11, gateCloseDist: 13,
   // extra breakables placed by the game (the map itself only has a few)
   extraCrates: [[-44, 4], [-58, -14], [44, 3], [61, -13], [-41, -56], [57, -41], [-9, -40], [9, 37]],
-  extraBarrels: [[-59, -2], [59, -1], [41, -55], [-55, -41]],
+  extraBarrels: [[-59, 2], [59, 1], [41, -55], [-55, -41],
+    [76, -72], [89, -74], [74, 72], [-75, 70]], // the last four sit in the corner zones: a tool, and a trap
 };
 
 // cost(level) = COSTS[level] * mult

@@ -10,11 +10,11 @@ export function createGuide({ state, zones, terminal }) {
   const active = totalLevels(state.levels) === 0;
   let finished = !active;
 
-  /** nearest camp with live robots, skipping the heavy turtle */
+  /** nearest camp with live robots, skipping anything with a turtle or a rocket robot */
   function camp(p) {
     let best = null, bd = Infinity;
     for (const z of zones) {
-      if (!z.members.some(e => e.alive) || z.members.some(e => e.type === 'EN-D3')) continue;
+      if (!z.members.some(e => e.alive) || z.members.some(e => e.type === 'EN-D3' || e.type === 'EN-D4')) continue;
       const d = Math.hypot(p.x - z.x, p.z - z.z);
       if (d < bd) { bd = d; best = z; }
     }

@@ -29,9 +29,43 @@ export const LAYOUT = {
             { x: 25, z: 20, w: 15, h: 13 } ],
   yard: { x: -21, z: 12, w: 24, h: 24 },
   aprons: 'AUTO', // map.js paints an apronDecal under every building placement + the yard
-  camps: [ { x: -52, z: -7, robots: ['EN-D1', 'EN-D2', 'EN-D2', 'EN-D4'] }, { x: -49, z: -49, robots: ['EN-D1', 'EN-D1', 'EN-D3'] },
-           { x: 53, z: -7, robots: ['EN-D2', 'EN-D4', 'EN-D1'] }, { x: 49, z: -49, robots: ['EN-D1', 'EN-D3', 'EN-D2', 'EN-D4'] } ],
-  turtle: { id: 'EN-D3', x: -20, z: -41 },
+  // Zone data (Level Touch). Rings are measured from the hangar: welcome <= 55 m, frontier 55-75 m,
+  // deep 75-100 m, corners > 100 m. Optional: aggro (m, overrides ZONES.aggroRange),
+  // lead (0..1: D3/D4 aim ahead of a moving tank),
+  // dressing = landmark props as [id, dx, dz, rotDeg] from the zone centre (kept >= 9 m out, off the spawn spots).
+  camps: [
+    // ---- the four original camps ----
+    { name: 'Batı kampı', x: -62, z: -6, robots: ['EN-D1', 'EN-D2', 'EN-D2', 'EN-D2'] },
+    { name: 'Kuzeybatı kampı', x: -49, z: -49, robots: ['EN-D1', 'EN-D1', 'EN-D3'] },
+    { name: 'Doğu kampı', x: 62, z: -8, robots: ['EN-D1', 'EN-D1', 'EN-D4'] },
+    { name: 'Kuzeydoğu kampı', x: 49, z: -49, robots: ['EN-D1', 'EN-D3', 'EN-D2', 'EN-D4'] },
+    // ---- welcome ring: south of the outpost ----
+    { name: 'Güney hurdalığı', x: -24, z: 56, aggro: 14, robots: ['EN-D1', 'EN-D1', 'EN-D1'],
+      dressing: [['ENV-SCRAP-01', -10, 3, 20], ['ENV-TIRE-01', -9, -4, 0], ['ENV-SCRAP-01', 3, 11, 110]] },
+    { name: 'Güney talimgâhı', x: 24, z: 54, aggro: 15, robots: ['EN-D1', 'EN-D1', 'EN-D2'],
+      dressing: [['ENV-SAND-01', 10, 2, 90], ['ENV-SAND-01', 10, 4, 90], ['ENV-JERSEY-01', 2, 11, 0]] },
+    // ---- frontier ring ----
+    { name: 'Güney yolu pususu', x: 4, z: 88, aggro: 17, robots: ['EN-D1', 'EN-D1', 'EN-D2', 'EN-D2'],
+      dressing: [['ENV-JERSEY-01', -11, -3, 70], ['ENV-HEDGE-01', 10, 4, 20], ['ENV-HEDGE-01', 11, -3, 50]] },
+    { name: 'Batı çayırı', x: -62, z: 36, robots: ['EN-D1', 'EN-D1', 'EN-D2', 'EN-D2'],
+      dressing: [['ENV-CONT-01', -12, 1, 90], ['ENV-SCRAP-01', 2, 11, 40]] },
+    { name: 'Doğu çukuru', x: 58, z: 42, robots: ['EN-D3', 'EN-D1', 'EN-D1'],
+      dressing: [['ENV-CAMO-01', 11, 4, 30], ['ENV-SAND-01', 3, 11, 0], ['ENV-SAND-01', 5, 11, 0]] },
+    // ---- deep ring: long sight lines ----
+    { name: 'Batı nöbet hattı', x: -89, z: -34, robots: ['EN-D2', 'EN-D2', 'EN-D2', 'EN-D3'],
+      dressing: [['ENV-TOWER-01', -11, -2, 270], ['ENV-JERSEY-01', -10, 6, 60], ['ENV-JERSEY-01', -10, -9, 120]] },
+    { name: 'Doğu nöbet hattı', x: 90, z: 18, robots: ['EN-D2', 'EN-D2', 'EN-D4'],
+      dressing: [['ENV-TOWER-01', 11, 0, 90], ['ENV-JERSEY-01', 9, 8, 120], ['ENV-JERSEY-01', 9, -8, 60]] },
+    // ---- corners: optional, each with its own flavour ----
+    { name: 'Testere yuvası', x: -82, z: 76, aggro: 21, robots: ['EN-D1', 'EN-D1', 'EN-D1', 'EN-D4', 'EN-D1', 'EN-D1', 'EN-D1'],
+      dressing: [['ENV-CONT-01', -12, 2, 90], ['ENV-CONT-01', -2, 12, 0], ['ENV-SCRAP-01', -8, 10, 30], ['ENV-TIRE-01', -11, -5, 0]] },
+    { name: 'Roket mevzii', x: 80, z: 78, aggro: 20, lead: 0.6, robots: ['EN-D4', 'EN-D2', 'EN-D4', 'EN-D1'],
+      dressing: [['ENV-CAMO-01', 11, 6, 45], ['ENV-SAND-01', 11, -2, 90], ['ENV-SAND-01', 11, -4, 90], ['ENV-CONT-01', 0, 12, 0]] },
+    { name: 'Yıkık kale', x: -82, z: -78, lead: 0.6, robots: ['EN-D3', 'EN-D3', 'EN-D3', 'EN-D4'],
+      dressing: [['ENV-BUNKER-01', -12, -6, 0], ['ENV-TOWER-01', -11, 7, 270], ['ENV-JERSEY-01', -3, -11, 0], ['ENV-JERSEY-01', 4, -11, 10], ['ENV-SCRAP-01', -11, 2, 0]] },
+    { name: 'Cephanelik', x: 82, z: -78, aggro: 21, lead: 0.85, robots: ['EN-D4', 'EN-D3', 'EN-D4', 'EN-D2', 'EN-D4'],
+      dressing: [['ENV-CONT-01', 12, -3, 90], ['ENV-CONT-01', 12, 4, 90], ['ENV-CONT-01', 1, -12, 0], ['ENV-CONT-01', -6, -12, 0], ['ENV-TOWER-01', 11, -11, 90]] } ],
+  turtle: { name: 'Kaplumbağa yuvası', id: 'EN-D3', x: -24, z: -40 },
   bossZone: { x: 0, z: -66, r: 16, boss: 'BOSS' },
   placements: [
     P('ENV-HANGAR-01', 0, 9, 180), P('ENV-TERM-01', 8, 8, 180),

@@ -147,7 +147,11 @@ export class Enemy {
         charge = 1 - Math.max(0, this.windup) / ZONES.windup[d.weapon];
         const aim = Math.atan2(-dx, -dz), y = d.weapon === 'rocket' ? 1.7 : 1.1;
         fx.charge(this.pos.x - Math.sin(aim) * 1.4, y, this.pos.z - Math.cos(aim) * 1.4, charge);
-        if (this.windup <= 0 && world.lineOfSight(this.pos.x, this.pos.z, player.pos.x, player.pos.z)) this.shoot(combat, aim, d.weapon);
+        if (this.windup <= 0 && world.lineOfSight(this.pos.x, this.pos.z, player.pos.x, player.pos.z)) {
+          // veteran zones (zone.lead) fire where the tank is heading: circling alone no longer dodges
+          const k = (this.zone.lead || 0) * dist / d.shotSpeed * player.speed;
+          this.shoot(combat, k ? Math.atan2(-(dx - Math.sin(player.yaw) * k), -(dz - Math.cos(player.yaw) * k)) : aim, d.weapon);
+        }
       }
     }
     if (this.burstLeft > 0) {
@@ -172,7 +176,7 @@ export class Enemy {
     this.root.rotation.y = this.yaw;
 
     this.trackDist += moved;
-    this.leaveMarks(game.trails, walking);
+    if (dist < ZONES.fxRange) this.leaveMarks(game.trails, walking);
     this.dustTimer -= dt;
     if (walking && moved / dt > d.speed * FX.dustSpeedFrac && this.dustTimer <= 0 && dist < 45) {
       this.dustTimer = (this.type === 'EN-D1' ? 0.22 : 0.16) / fx.density;

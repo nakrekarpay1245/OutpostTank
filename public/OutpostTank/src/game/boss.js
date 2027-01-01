@@ -25,7 +25,7 @@ export function createBoss(scene, state) {
     rise: 0, waiting: false, turretRel: 0, cannonTimer: 1, volleyTimer: 4, recoil: 0, patrolTimer: 0, goal: { x: home.x, z: home.z }, trackDist: 0, dustTimer: 0,
 
     spawn() {
-      this.maxHp = bossMaxHp(state); this.hp = this.maxHp; this.alive = true; this.state = 'idle'; this.quiet = 0; this.dying = 0;
+      this.maxHp = bossMaxHp(state); this.hp = this.maxHp; this.salvo = BOSS.volleyPhases[0].count; this.alive = true; this.state = 'idle'; this.quiet = 0; this.dying = 0;
       this.pos.set(home.x, 0, home.z); this.yaw = Math.PI; this.turretRel = 0; root.visible = true; root.rotation.y = this.yaw;
     },
     /** upgrades bought while the boss rests raise its HP */
@@ -99,7 +99,7 @@ export function createBoss(scene, state) {
         if (dist > BOSS.keep) { goalX = player.pos.x; goalZ = player.pos.z; speed = BOSS.speed; }
       } else if (this.state === 'return') {
         goalX = home.x; goalZ = home.z; speed = BOSS.speed * 1.4;
-        if (Math.hypot(home.x - this.pos.x, home.z - this.pos.z) < 1) { this.state = 'idle'; this.maxHp = this.hp = bossMaxHp(state); }
+        if (Math.hypot(home.x - this.pos.x, home.z - this.pos.z) < 1) { this.state = 'idle'; this.maxHp = this.hp = bossMaxHp(state); this.salvo = BOSS.volleyPhases[0].count; }
       } else {
         this.patrolTimer -= dt;
         if (this.patrolTimer <= 0) {
@@ -152,7 +152,10 @@ export function createBoss(scene, state) {
         }
         if (this.volleyTimer <= 0) {
           this.volleyTimer = BOSS.volleyInterval;
-          for (let i = 0; i < BOSS.volleyCount; i++) {
+          const count = BOSS.volleyPhases.find(ph => this.hp / this.maxHp > ph.above)?.count ?? BOSS.volleyPhases.at(-1).count;
+          if (count > this.salvo) game.toast('Muhafız ateş gücünü artırdı!', 'danger');
+          this.salvo = count;
+          for (let i = 0; i < count; i++) {
             // rocket 0 punishes standing still, 1 and 2 cut off the escape route, the rest scatter
             const a = Math.random() * 6.28, r = i < 3 ? 0 : 1.5 + Math.random() * BOSS.volleySpread, delay = BOSS.volleyDelay + i * 0.14;
             const k = i === 1 ? delay * 0.45 : i === 2 ? delay * 0.8 : i > 2 ? delay * 0.5 : 0;

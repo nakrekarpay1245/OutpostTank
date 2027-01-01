@@ -5,8 +5,8 @@ import { Enemy } from './enemies.js';
 
 export function createZones(scene) {
   const defs = [
-    ...LAYOUT.camps.map((c, i) => ({ name: ZONES.campNames[i], x: c.x, z: c.z, r: ZONES.campRadius, robots: c.robots })),
-    { name: 'Kaplumbağa yuvası', x: LAYOUT.turtle.x, z: LAYOUT.turtle.z, r: ZONES.turtleRadius, robots: [LAYOUT.turtle.id] },
+    ...LAYOUT.camps.map(c => ({ name: c.name, x: c.x, z: c.z, r: ZONES.campRadius, aggro: c.aggro, lead: c.lead, robots: c.robots })),
+    { name: LAYOUT.turtle.name, x: LAYOUT.turtle.x, z: LAYOUT.turtle.z, r: ZONES.turtleRadius, robots: [LAYOUT.turtle.id] },
     ...ZONES.interior,
   ];
   const zones = defs.map(def => {
@@ -44,9 +44,9 @@ export function createZones(scene) {
             if (e.respawnTimer <= 0 && clearOf(p, e.home)) e.emerge();
             continue;
           }
-          const aggro = inLeash && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) <= ZONES.aggroRange;
-          // shot from beyond the leash: fight back from the edge of it instead of standing still
-          const provoked = p.alive && !inLeash && e.sinceHit < ZONES.provokeTime;
+          const aggro = inLeash && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) <= (zone.aggro ?? ZONES.aggroRange);
+          // shot from beyond its notice (outside the leash, or a short-sighted zone): fight back instead of standing still
+          const provoked = p.alive && !aggro && e.sinceHit < ZONES.provokeTime;
           const was = e.state;
           if (aggro || provoked) { e.state = 'chase'; if (was !== 'chase' && was !== 'return') game.onAlert(e); }
           else if (e.state === 'chase' || (!inLeash && e.hp < e.maxHp && e.sinceHit > ZONES.healDelay)) { e.state = 'return'; e.burstLeft = 0; } // go home, heal on arrival
