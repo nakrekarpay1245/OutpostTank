@@ -94,28 +94,32 @@ class QuadPool {
   spawn(life, x, y, z, w, l, yaw, color, a, grow = 0) {
     const i = this.next; this.next = (i + 1) % this.max;
     const q = this.items[i];
+    this.mesh.visible = true;
     q.live = true; q.t = 0; q.life = life; q.x = x; q.y = y; q.z = z; q.w = w; q.l = l; q.yaw = yaw; q.grow = grow; q.linear = false;
     q.r = color[0]; q.g = color[1]; q.b = color[2]; q.a = a;
     return q;
   }
   update(dt, alphaFn) {
-    let dirty = false;
+    let dirty = false, live = false;
     for (let i = 0; i < this.max; i++) {
       const q = this.items[i];
       if (!q.live) continue;
       dirty = true;
       q.t += dt;
       if (q.t >= q.life) { q.live = false; this.hide(i); continue; }
+      live = true;
       const k = q.t / q.life, s = q.grow ? q.grow * (q.linear ? k : 1 - (1 - k) * (1 - k)) : 0;
       this.write(i, q.x, q.y, q.z, q.w + s, q.l + s, q.yaw, q.r, q.g, q.b, q.a * alphaFn(k, q));
     }
     if (dirty) this.commit();
+    this.mesh.visible = live;
   }
   commit() { this.pos.needsUpdate = true; this.col.needsUpdate = true; }
-  clearFrame() { if (this.next) { this.pos.array.fill(0); this.col.array.fill(0); this.next = 0; this.commit(); } }
+  clearFrame() { this.mesh.visible = false; if (this.next) { this.pos.array.fill(0); this.col.array.fill(0); this.next = 0; this.commit(); } }
   /** immediate mode: rewritten every frame (tracers) */
   push(x, y, z, w, l, yaw, color, a) {
     if (this.next >= this.max) return;
+    this.mesh.visible = true;
     this.write(this.next++, x, y, z, w, l, yaw, color[0], color[1], color[2], a);
     this.commit();
   }
@@ -168,7 +172,7 @@ class Billboards {
       col[n * 4 + 3] = q.a * Math.min(1, (1 - k) * 1.8);
       n++;
     }
-    this.geo.instanceCount = n;
+    this.geo.instanceCount = n; this.mesh.visible = n > 0;
     this.aPos.needsUpdate = this.aSize.needsUpdate = this.aCol.needsUpdate = true;
   }
 }
@@ -214,7 +218,7 @@ class Sparks {
       col[n * 4] = q.r; col[n * 4 + 1] = q.g; col[n * 4 + 2] = q.b; col[n * 4 + 3] = q.w * Math.min(1, (1 - q.t / q.life) * 2);
       n++;
     }
-    this.geo.instanceCount = n;
+    this.geo.instanceCount = n; this.mesh.visible = n > 0;
     this.aPos.needsUpdate = this.aTail.needsUpdate = this.aCol.needsUpdate = true;
   }
 }
@@ -515,6 +519,7 @@ export function createFx(scene) {
         }
         debrisMesh.instanceMatrix.needsUpdate = true;
       }
+      casingMesh.visible = casingsLive; debrisMesh.visible = debrisLive; // empty pools are not submitted
     },
     stats: () => ({
       particles: soft.count + glow.count + stars.count + flashes.count + sparks.count,

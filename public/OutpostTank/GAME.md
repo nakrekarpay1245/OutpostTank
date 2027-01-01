@@ -336,3 +336,62 @@ One timing language (`--fast` 160 ms taps and exits, `--med` 240 ms arrivals, `-
 - **World life:** idle robots glance around; a parked tank's turret looks about after 5 s with nothing in reach.
 
 Numbers live in `config.js` (`CAMERA`, `FX`, `PLAYER.deathFade`). Gameplay, economy, save format and the audio drop-in convention are unchanged.
+
+## Optimization Touch
+
+Same scene, submitted to the GPU with far less work. Models, layout, gameplay and economy numbers, save key and audio are untouched.
+
+**What was costing what**
+- Draw calls: every fence, crate, barrel and robot was drawn mesh by mesh, then again for shadows (about 830 calls at the base).
+- Triangles: the instanced scatter (trees, rocks, grass) covered the whole map as one object, so all of it was always drawn.
+- Texture memory: about 300 painted canvases, mostly 512 px, on parts a few pixels wide (345 MB after exploring).
+- Per frame: program-key rebuilding (shared instanced/plain materials, double-pass transparent quads) and throwaway arrays.
+
+**What was done** (`src/game/perf.js`, tunables in `PERF` in `config.js`)
+- Instanced batching of repeated models, culled per object, separately for the camera and the sun.
+- Merged shadow-only proxies; hangar and gates compacted like the other props; tank road wheels batched.
+- `fitTextures`: drops resolution the closest game camera cannot sample (player tank excluded: the workshop shows it close up).
+- One depth material for instanced casters, single-pass ground quads, idle FX pools hidden, static matrices frozen,
+  far robots' matrices skipped, trail/track/director allocations removed.
+- [own] Shadow hook re-installed after a lost WebGL context is restored.
+- [own] Shaders compiled at load instead of at first sight.
+
+**Measured: identical poses, original → now (draw calls / triangles, shadow pass included, desktop 1280×720)**
+
+| Pose | Calls | Triangles |
+|---|---|---|
+| Base | 833 → 214 | 497k → 378k |
+| Biggest camp | 528 → 141 | 279k → 178k |
+| Boss | 411 → 150 | 306k → 227k |
+| Open scatter | 429 → 141 | 285k → 188k |
+| Near tower | 620 → 187 | 453k → 340k |
+
+**Measured: scripted scenarios, original → now.** Headless Chromium with a **software GPU (SwiftShader), 2 GB RAM, no real GPU or phone**.
+Touch = 844×390 at DPR 3 with touch emulation and 4× CPU throttle.
+
+| Desktop | fps | Calls | Triangles | Texture MB | GC: count / total / max ms | CPU ms/frame (median) |
+|---|---|---|---|---|---|---|
+| Base | 1.2 → 0.7 | 729 → 172 | 392k → 300k | 158 → 118 | 11/55/24 → 5/18/14 | 12.1 → 9.8 |
+| Many-enemy fight | 1.1 → 0.4 | 440 → 84 | 192k → 114k | 234 → 144 | 6/9/4 → 2/2/1 | 8.2 → 12.6 |
+| Boss | 0.9 → 0.5 | 454 → 166 | 296k → 252k | 345 → 198 | 8/8/2 → 4/21/11 | 5.9 → 6.0 |
+| Map sweep ~30 m/s | 1.4 → 1.5 | 361 → 123 | 206k → 127k | 345 → 156* | 8/5/1 → 6/20/12 | 5.1 → 3.5 |
+| Workshop open | 7.7 → 8.8 | world not drawn | – | 393 → 204* | 396/408/21 → 397/312/17 | 0.4 → 0.4 |
+
+| Touch | fps | Calls | Triangles | Texture MB | GC: count / total / max ms | CPU ms/frame (median) |
+|---|---|---|---|---|---|---|
+| Base | 0.9 → 1.3 | 722 → 166 | 391k → 299k | 153 → 118 | 9/114/47 → 4/85/40 | 47 → 29 |
+| Many-enemy fight | 1.3 → 1.5 | 433 → 106 | 191k → 102k | 229 → 134* | 8/29/12 → 10/112/43 | 37 → 36 |
+| Boss | 0.4 → 1.1 | 514 → 185 | 360k → 242k | 251 → 165* | 10/194/62 → 6/113/49 | 63 → 21 |
+| Map sweep ~30 m/s | 0.2 → 1.9 | 326 → 136 | 241k → 141k | 286 → 153* | 7/129/50 → 8/17/4 | 45 → 30 |
+| Workshop open | 5.9 → 6.8 | world not drawn | – | 334 → 213* | 392/838/158 → 383/530/50 | 4.5 → 2.3 |
+
+\* Textures upload on first sight, and these rows were run in a fresh browser (the sandbox ran out of memory on long sessions),
+so their texture totals are not like-for-like with the original's longer session.
+
+**Reading the numbers**
+- The fps column is software rasterising. It swings several-fold between runs of the same build and says nothing about real hardware.
+  **60 fps desktop, 30 fps mobile and the quality ladder staying on its top rung are not verified.** Runs pin shadows to `high`.
+- CPU and GC figures are also noisy on this machine (2 cores); draw calls, triangles and texture bytes are exact counts.
+- The first workshop opening costs about 450 GC events (new WebGL context), in the original too; afterwards it is about 5 per 5 s.
+- Parity: nine fixed desktop views, original against now, differ by more than 24/255 in at most 0.035 % of pixels.
+  Touch and moving gameplay were not pixel-compared.

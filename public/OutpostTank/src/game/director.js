@@ -50,10 +50,11 @@ export function createDirector({ game, sfx, music, root }) {
     if (due('terminal', dt, 2.5, 7) && term > 0) sfx.at('terminal', TERMINAL.x, TERMINAL.z, 1, 1, 14);
   }
 
+  const chirpers = [];
   function robots(dt, active) {
     let saw = null, sawD = 24, threats = 0;
-    const idle = [];
-    for (const [e, m] of units) {
+    const idle = chirpers; idle.length = 0;
+    units.forEach((m, e) => { // forEach: no [key, value] pair allocated per robot per frame
       const d = e.alive ? dist(e.pos.x, e.pos.z) : Infinity;
       if (active && e.alive) {
         // digging out after a respawn
@@ -77,7 +78,7 @@ export function createDirector({ game, sfx, music, root }) {
         } else if (d < 30 && e.rise <= 0) idle.push(e);
       }
       m.rise = e.alive ? e.rise : 0;
-    }
+    });
     if (saw) {
       const p = sfx.place(saw.pos.x, saw.pos.z, 24);
       sfx.loop('saw_spin', p.vol * 0.11, sawD < 4 ? 1.25 : 1, p.pan);

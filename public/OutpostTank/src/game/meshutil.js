@@ -41,19 +41,21 @@ function collect(mesh, base, bins, keyExtra) {
   for (const g of groups) {
     const mat = mats[g.materialIndex] || mats[0];
     const key = mat.uuid + keyExtra;
-    if (!bins.has(key)) bins.set(key, { mat, geos: [] });
+    if (!bins.has(key)) bins.set(key, { mat, geos: [], cell: keyExtra || undefined });
     const color = mat.vertexColors && geo.attributes.color ? geo.attributes.color.itemSize : mat.vertexColors ? 3 : 0;
     for (const m of matrices) bins.get(key).geos.push(prepare(geo, g.start, g.count, m, color));
   }
 }
 
 function emit(bins, parent) {
-  for (const { mat, geos } of bins.values()) {
+  for (const { mat, geos, cell } of bins.values()) {
     const merged = mergeGeometries(geos, false);
     if (!merged) continue;
     merged.computeBoundingSphere();
     const mesh = new THREE.Mesh(merged, mat);
     mesh.castShadow = !mat.transparent; mesh.receiveShadow = true;
+    mesh.userData.merged = true; // static within its node: perf.js may merge its shadow casting
+    if (cell !== undefined) mesh.userData.cell = cell;
     parent.add(mesh);
   }
 }

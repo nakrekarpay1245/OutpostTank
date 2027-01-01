@@ -67,7 +67,8 @@ export class Enemy {
   leaveMarks(trails, walking) {
     const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw), half = this.def.gauge * 0.55;
     if (this.type === 'EN-D1' || this.type === 'EN-D4') {
-      for (const s of [-1, 1]) trails.lane(`${this.root.id}${s}`, this.pos.x + rx * half * s, this.pos.z + rz * half * s, rx, rz, 0.34, 0.5);
+      this.lanes ||= [`${this.root.id}-1`, `${this.root.id}1`]; // built once, not per frame
+      for (let i = 0; i < 2; i++) { const s = i * 2 - 1; trails.lane(this.lanes[i], this.pos.x + rx * half * s, this.pos.z + rz * half * s, rx, rz, 0.34, 0.5); }
     } else if (walking && this.trackDist > 0.8) {
       this.trackDist = 0; this.foot = -(this.foot || 1);
       trails.stamp(this.pos.x + rx * half * this.foot, this.pos.z + rz * half * this.foot, this.yaw, 0.4, 0.45, 0.55);

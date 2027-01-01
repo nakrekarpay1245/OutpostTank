@@ -19,6 +19,7 @@ import { createDirector } from './director.js';
 import { clock } from './dom.js';
 import { statsFor, buy, totalLevels, affordable } from './upgrades.js';
 import { LAYOUT } from '../map/layout.js';
+import { createBatcher, mergeShadows, fitTextures, pixelsPerMetre, freeze, steadyPrograms } from './perf.js';
 
 export function startGame(container) {
   const touch = isTouchDevice();
@@ -87,6 +88,7 @@ export function startGame(container) {
         if (!buy(state, id)) return;
         player.applyStats(statsFor(state.levels));
         player.applyLevels(state.levels);
+        mergeShadows(player.root);
         player.stats.maxHp > before && (player.hv += 1.5);
         player.hp = Math.min(player.stats.maxHp, player.hp + player.stats.maxHp - before);
         boss.rescale();
@@ -204,6 +206,23 @@ export function startGame(container) {
     hintRing.scale.setScalar(0.85 + k * 0.5);
     hintRing.material.opacity = 0.85 * (1 - k);
   }
+
+  // ---------- draw submission (perf.js): the same scene, far fewer draws ----------
+  function optimize() {
+    const map = world.root, part = name => map.getObjectByName(name);
+    fitTextures(scene, pixelsPerMetre(baseRatio), [player.root]);
+    const batcher = createBatcher(scene, camera, sun, renderer);
+    for (const e of zones.enemies) batcher.add(e.root);
+    for (const d of world.destructibles) batcher.add(d.obj);
+    for (const c of world.colliders) if (c.kind === 'fence') batcher.add(c.obj);
+    for (const side of player.view.sides) for (const wheel of side.wheels) batcher.add(wheel.node, { fixed: true });
+    for (const mesh of part('MAP_scatter').children) batcher.addScatter(mesh);
+    batcher.build();
+    mergeShadows(map); mergeShadows(boss.root ?? scene); mergeShadows(player.root);
+    for (const o of [part('MAP_ground'), part('MAP_decals'), ...map.children.filter(c => c.isMesh)]) freeze(o);
+    steadyPrograms(scene);
+  }
+  optimize();
 
   // ---------- quality ----------
   const quality = { step: 0, log: [], ratio: baseRatio };
@@ -412,7 +431,7 @@ export function startGame(container) {
     const maxHp = player.stats.maxHp;
     state.balance = data.balance; state.bossKills = data.bossKills;
     Object.assign(state.levels, data.levels); Object.assign(state.settings, data.settings);
-    player.applyStats(statsFor(state.levels)); player.applyLevels(state.levels);
+    player.applyStats(statsFor(state.levels)); player.applyLevels(state.levels); mergeShadows(player.root);
     if (player.alive) player.hp = Math.max(1, Math.min(player.stats.maxHp, player.hp + Math.max(0, player.stats.maxHp - maxHp)));
     boss.rescale(); audio.apply(AUDIO.musicRatio); applyShadowSetting(); hud.syncMenu();
     if (state.shopOpen) hud.openShop();
@@ -424,6 +443,7 @@ export function startGame(container) {
   document.addEventListener('visibilitychange', onVisibility);
 
   resize(); snapCamera(); applyShadowSetting(); hud.reveal();
+  renderer.compile(scene, camera); // every program now, not at the first sight of a fight
   raf = requestAnimationFrame(frame);
   // brand-new players get the briefing first
   if (!state.settings.briefed && totalLevels(state.levels) === 0 && state.balance === 0) { state.paused = true; hud.openBrief(); }

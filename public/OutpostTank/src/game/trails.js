@@ -57,12 +57,19 @@ export function createTrails(scene) {
   function quad(ax, az, bx, bz, cx, cz, dx, dz, v0, v1, strength) {
     const i = next; next = (next + 1) % MAX; laid++;
     const y = 0.075 + (i % 7) * 0.0004;
-    aPos.array.set([ax, y, az, bx, y, bz, cx, y, cz, dx, y, dz], i * 12);
-    aUv.array.set([0, v0, 1, v0, 0, v1, 1, v1], i * 8);
-    const t = uniforms.time.value;
-    aData.array.set([t, strength, t, strength, t, strength, t, strength], i * 8);
+    const p = aPos.array, o = i * 12, uv = aUv.array, d = aData.array, q = i * 8, t = uniforms.time.value; // written in place: no per-quad arrays
+    p[o] = ax; p[o + 1] = y; p[o + 2] = az; p[o + 3] = bx; p[o + 4] = y; p[o + 5] = bz;
+    p[o + 6] = cx; p[o + 7] = y; p[o + 8] = cz; p[o + 9] = dx; p[o + 10] = y; p[o + 11] = dz;
+    uv[q] = 0; uv[q + 1] = v0; uv[q + 2] = 1; uv[q + 3] = v0; uv[q + 4] = 0; uv[q + 5] = v1; uv[q + 6] = 1; uv[q + 7] = v1;
+    for (let k = 0; k < 8; k += 2) { d[q + k] = t; d[q + k + 1] = strength; }
     if (dirtyFrom < 0) dirtyFrom = i;
     dirtyCount++;
+  }
+
+  function mark(a, per, whole) {
+    a.clearUpdateRanges();
+    if (!whole) a.addUpdateRange(dirtyFrom * per, dirtyCount * per);
+    a.needsUpdate = true;
   }
 
   const trails = {
@@ -97,11 +104,7 @@ export function createTrails(scene) {
       // the pending range grows until a frame has actually uploaded it (see onAfterRender);
       // if it wraps around the ring, fall back to a full upload
       const whole = dirtyFrom + dirtyCount > MAX;
-      for (const [a, per] of [[aPos, 12], [aUv, 8], [aData, 8]]) {
-        a.clearUpdateRanges();
-        if (!whole) a.addUpdateRange(dirtyFrom * per, dirtyCount * per);
-        a.needsUpdate = true;
-      }
+      mark(aPos, 12, whole); mark(aUv, 8, whole); mark(aData, 8, whole);
     },
     stats: () => ({ laid }),
   };

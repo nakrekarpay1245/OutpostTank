@@ -42,6 +42,7 @@ export function createWorld(scene) {
     if (DESTRUCTIBLE[id]) { addDestructible(DESTRUCTIBLE[id], obj, x, z, Math.max(w, d) * 0.5); continue; }
 
     if (id === 'ENV-GATE-01') {
+      compact(obj, ['GATE_leaf_L', 'GATE_leaf_R']);
       const leaves = ['GATE_leaf_L', 'GATE_leaf_R'].map(n => obj.getObjectByName(n));
       const closed = box(x, z, 4.4, 0.5, rot, { kind: 'gate', blocks: true });
       box(x - 2.0, z, 0.45, 0.6, rot, { kind: 'wall', blocks: true });
@@ -57,6 +58,8 @@ export function createWorld(scene) {
       box(x, z - 1.9, 4.9, 0.3, 0, { kind: 'wall', blocks: true });
       hangarRoof = ['HANGAR_roof', 'HANGAR_shutter', 'HANGAR_lamp'].map(n => obj.getObjectByName(n)).filter(Boolean);
       obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+      compact(obj, ['HANGAR_roof', 'HANGAR_shutter', 'HANGAR_lamp']); // roof parts still hide while parked
+      hangarRoof = ['HANGAR_roof', 'HANGAR_shutter', 'HANGAR_lamp'].map(n => obj.getObjectByName(n)).filter(Boolean);
       continue;
     }
     if (id === 'ENV-FENCE-01') {

@@ -121,3 +121,11 @@ export const LIGHT = { shadowBox: 55, shadowMap: 2048, sunOffset: [-22, 34, -12]
 export const DEGRADE = { interval: 2, minFps: 30, shadowMapLow: 1024, pixelRatioLow: 1.4, warmup: 4 };
 
 export const AUDIO = { sfx: 0.8, music: 0.8, master: 1.15, musicRatio: 0.45, bpm: 76 };
+
+// Optimization Touch: how the scene is submitted to the GPU. None of these affect gameplay.
+export const PERF = {
+  cullSlack: 1.25, cullPad: 0.6,   // bounding sphere growth so animation (legs, emerge, flinch) never pops at the edge
+  texSafety: 1.5,                  // texels kept per screen pixel at the closest zoom, before a mip level is dropped
+  texCoverage: 0.98,               // share of a texture's surface area that must meet that density
+  texMin: 64,
+};
